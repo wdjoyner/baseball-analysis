@@ -8,7 +8,7 @@ This file is intended to mine data from Retrosheet event files.
 ## To create the log file for a report of the form (for example)
 ## "Game states via Retrosheet: Errors in DET 2019 home games"
 ## perform the following steps:
-## 1) add subdirectory "DET-home_2019" to events
+## 1) (the subdirectory "DET-home_2019" of events is now created automatically)
 ## 2) run
 ##    sage: frequency_transitions_team_season(season = 2019, team="DET", post_season = False, save_game_files = True)
 ##    sage: Errors_DET_2019 = errors_in_homegames(season = 2019, team = "DET", verbose=True) 
@@ -79,6 +79,9 @@ This file is intended to mine data from Retrosheet event files.
 * wins_rank_homegames(team = "BAL", season = 2022, verbose = False)
 
 last modified 2024-11-20 by wdj
+2026-11: convert_to_state rewritten to follow the Retrosheet grammar (checked
+against Chadwick for every play, 1990-2025); 2025 support (ATH); see README.md.
+The earlier version of this file is on the "baseball" branch.
 
 copyright David Joyner, 2024
 modified BSD license, meaning:
@@ -97,18 +100,29 @@ source: https://en.wikipedia.org/wiki/BSD_licenses
 ####################### global imports:
 
 from sage.misc.verbose import verbose
+import os
+import re
 
 ####################### global constants:
 
+## retrosheet_directory is the folder with the Retrosheet event files
+## (2025BAL.EVA, 2025ATL.EVN, TEAM2025, *.ROS, ...). It should end in "events/",
+## since a few functions look for log files in the folder above it.
+## To use another folder, either set the environment variable RETROSHEET_DIR
+## before starting Sage, or, after loading this file, type
+##    sage: retrosheet_directory = "/path/to/events/"
+
 import platform
-if platform.system()=="Linux":
+if os.environ.get("RETROSHEET_DIR"):
+    retrosheet_directory = os.path.join(os.path.expanduser(os.environ["RETROSHEET_DIR"]), "")
+elif platform.system()=="Linux":
     retrosheet_directory = "/home/wdj/baseball/retrosheet-databases/events/"
 else:
     retrosheet_directory = "/Users/davidjoyner/baseball/retrosheet-data/events/"
 
-info_inning_parameter = 9   ## typical length of game (in innings),
-                            ## but for double header games, it could be different
-                            ## check last digit/numeral in the id record.
+info_inning_parameter = 9   ## typical length of game (in innings). No longer used by
+                            ## reset_state: Retrosheet files give the length of each game
+                            ## (info,innings) and record the extra-inning runner (radj).
 
 #### below list from https://www.retrosheet.org/TEAMABR.TXT
 
@@ -126,12 +140,13 @@ NL_team_names = [x[0] for x in NL_teams]
 
 AL_teams = [("ANA","AL","Anaheim","Angels"), ("BAL","AL","Baltimore","Orioles"),
             ("BOS","AL","Boston","Red Sox"), ("CHA","AL","Chicago","White Sox"),
-            ("CLE","AL","Cleveland","Indians"), ("DET","AL","Detroit","Tigers"),
+            ("CLE","AL","Cleveland","Guardians"), ("DET","AL","Detroit","Tigers"),
             ("HOU","AL","Houston","Astros"), ("KCA","AL","Kansas City","Royals"),
             ("MIN","AL","Minnesota","Twins"), ("NYA","AL","New York","Yankees"),
             ("OAK","AL","Oakland","Athletics"), ("SEA","AL","Seattle","Mariners"),
-            ("TBA","AL","Tampa Bay","Devil Rays"), ("TEX","AL","Texas","Rangers"),
-            ("TOR","AL","Toronto","Blue Jays")
+            ("TBA","AL","Tampa Bay","Rays"), ("TEX","AL","Texas","Rangers"),
+            ("TOR","AL","Toronto","Blue Jays"),
+            ("ATH","AL","Sacramento","Athletics")   ## Retrosheet code for the Athletics from 2025 on (OAK before)
 	   ]
 
 AL_team_names = [x[0] for x in AL_teams]
@@ -139,6 +154,44 @@ AL_team_names = [x[0] for x in AL_teams]
 MLB_teams = NL_teams + AL_teams
 
 MLB_team_names = NL_team_names + AL_team_names
+
+def mlb_team_names(season = 2025):
+    """
+    Returns the Retrosheet codes of the 30 MLB teams in the given season
+    (the Athletics are OAK through 2024 and ATH from 2025 on).
+
+    EXAMPLES:
+        sage: len(mlb_team_names(2025)), "ATH" in mlb_team_names(2025), "OAK" in mlb_team_names(2025)
+         (30, True, False)
+        sage: "OAK" in mlb_team_names(2024)
+         True
+
+    """
+    drop = "OAK" if season >= 2025 else "ATH"
+    return [t for t in MLB_team_names if t != drop]
+
+def event_file_name(season = 2025, team = "BAL", post_season = False):
+    """
+    Returns the name of the Retrosheet event file of the home games of team
+    in season, e.g. "2025BAL.EVA" (AL) or "2025ATL.EVN" (NL).
+    It looks in retrosheet_directory (or its postseason/ subfolder) for the
+    file, so it also works for teams that changed leagues (e.g. HOU in 2013).
+
+    EXAMPLES:
+        sage: event_file_name(2025, "ATL")
+         '2025ATL.EVN'
+        sage: event_file_name(2025, "ATH")
+         '2025ATH.EVA'
+
+    """
+    folder = retrosheet_directory + ("postseason/" if post_season else "")
+    for ext in [".EVA", ".EVN"]:
+        name = str(season) + team + ext
+        if os.path.exists(folder + name):
+            return name
+    if team in NL_team_names:
+        return str(season) + team + ".EVN"
+    return str(season) + team + ".EVA"
 
 RR10 = RealField(prec=12)
 
@@ -284,7 +337,7 @@ def game_id_list(season = 2022, team="BAL"):
     """
     L_id = []
     GSL = game_states_list(season, team)
-    print("Finished reading file "+str(season)+team + ".EVA")
+    print("Finished reading file " + event_file_name(season, team))
     for x in GSL:
         if str(season) in x[0]:
             L_id = L_id + [x[0]]
@@ -422,10 +475,7 @@ def game_states_list(season = 2022, team="BAL", verbose=False):
 
 
     """
-    if team in AL_team_names:
-        event_file = retrosheet_directory+str(season) + team + ".EVA"
-    if team in NL_team_names:
-        event_file = retrosheet_directory+str(season) + team + ".EVN"
+    event_file = retrosheet_directory + event_file_name(season, team)
     f = open(event_file,"r")
     lines = f.readlines()
     #print(lines[0].split(","))
@@ -596,3160 +646,298 @@ def separate_field_into_parts(field0):
     return part1, part2, part3
     
 
-def convert_to_state_FC(current_game_state, play_record, season = 2023):
+###################### play-record engine
+##
+## The functions below replace the earlier case-by-case convert_to_state_*
+## functions (still available on the "baseball" branch of the repository).
+## They follow the Retrosheet event grammar
+##     <basic play>/<modifiers>.<advances>
+## and the same rules used by the Chadwick tools (cwevent), against which
+## they are checked play by play (see tests/check_against_chadwick.sage).
+
+def _fielding_credit(s, i):
     """
-    *********** programming in progress **********
+    Reads a fielding credit such as "63", "E6" or "5E4" in the string s,
+    starting at position i.
 
-    This function takes a play record and current game state and returns
-    the modified game state.
+    Returns (credit, safe, j), where credit is the substring read,
+    safe is True if the credit contains an error (so the runner or batter
+    is safe), and j is the position just after the credit.
 
-    ************************************************************************
-    ********* every convert function needs a season added    **********
-    ********* for accurate reset_state values                **********
-    ************************************************************************
-
-
-    EXAMPLE:
-        sage: play_record = "play,3,0,lemad001,21,BCBX,FC4/G4.B-1"
-        sage: current_game_state = (0,0,1,0,1,0,0,0)
-        sage: convert_to_state_FC(current_game_state, play_record)
-        sage: play_record = "play,3,1,mullc002,01,FX,FC/G4.2-3;1X2(4E6)(6);B-1"
-        sage: cgs = (1, 1, 1, 0, 3, 0, 2, 1)
-        sage: cgs = convert_to_state_FC(cgs, play_record); cgs
-        (2, 1, 0, 1, 3, 0, 2, 1)
-
-    *********** programming in progress **********
-
-    """
-    ZZ8 = ZZ^8
-    v = ZZ8(current_game_state)
-    gm_st = v
-    spl_rec = play_record.split(",")
-    field6 = spl_rec[-1]
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    if len(part3)>0 and len(part3[0])>0:
-        sum_part3 = ''.join(part3)
-    elif (len(part3)==2) and (len(part3[0])==0):   ## part3 has form [ [], "xyz"]
-        sum_part3 = part3[1] 
-    else:
-        sum_part3 = part3 
-    outs = gm_st[0]
-    runner_on_1st = gm_st[1]
-    runner_on_2nd = gm_st[2]
-    runner_on_3rd = gm_st[3]
-    inning = gm_st[4]
-    vs = gm_st[5]
-    hs = gm_st[6]
-    team_at_bat = gm_st[7]
-    ### test for not "X" but with "FC" 
-    if ("FC" in part1) and (len(part3)==1) and not("X" in sum_part3) and (len(part3[0])==0):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_3rd = 0
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and not("X" in sum_part3) and ("3-H" in part3[0]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and not("X" in sum_part3) and ("2-H" in part3[0]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and not("X" in sum_part3) and ("1-3" in part3[0]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1-H" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1XH" in part3[0]) and ("E" in part3[0]) and ("B-3" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("3XH" in part3[0]) and ("E" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("2X3" in part3[0]) and ("E" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1X3" in part3[0]) and ("E" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("BX2" in part3[2] and not("E" in part3[2])):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("testFCwithlenpart3=3", ("FC" in part1), (len(part3)==3), ("3XH" in part3[0] and not("E" in part3[0])))
-    if ("FC" in part1) and (len(part3)==3) and ("3XH" in part3[0] and not("E" in part3[0])) and ("2-H" in part3[1]) and ("B-2" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0] and ("E" in part3[1])) and ("1X3" in part3[1]) and ("B-1" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3XH" in part3[0] and not("E" in part3[0])) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3XH" in part3[0] and ("E" in part3[0])) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2XH" in part3[0] and not("E" in part3[0])) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs + 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2-H" in part3[0] and ("1X2" in part3[1]) and ("E" in part3[1])) and not(is_p_num_p_in_string(part3[1])) and ("B-1" in part3[2]):
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2X3" in part3[1] and not("E" in part3[1])) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3XH" in part3[0] and not("E" in part3[0])) and ("2X3" in part3[1] and not("E" in part3[1])) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 2
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2X3(" in part3[1] and not("E" in part3[1])) and ("BX2" in part3[2]) and not("E" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 2
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #outs = outs + 2
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 2
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3X3" in part3[0]) and ("1-2" in part3[1]) and ("BX1" in part3[2]) and not("E" in sum_part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 2
-        runner_on_3rd = 1
-        outs = outs + 2
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(part1, part2, part3,("FC" in part1), (len(part3)==4), ("3-H" in part3[0]), ("2-3" in part3[1]), ("1x2" in part3[2]), ("B-1" in part3[3]), not("E" in sum_part3))
-    if ("FC" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1X3" in part3[2]) and ("E" in part3[2]) and ("B-1" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1X2" in part3[2]) and ("B-1" in part3[3]) and not("E" in sum_part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("3-H" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("1-H" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and ("DP" in part2) and (len(part3)==2) and ("3XH" in part3[0]) and ("BX1" in part3[1]) and not("E" in sum_part3):
-        outs = outs+2
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        #runner_on_3rd = 0
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and ("DP" in part2) and (len(part3)==2) and ("3XH" in part3[0]) and ("BX2" in part3[1]) and not("E" in sum_part3):
-        outs = outs+2
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        #runner_on_3rd = 0
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("2X2" in part3[0]) and ("BX1" in part3[1]) and not("E" in sum_part3):
-        outs = outs+2
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        #runner_on_3rd = 0
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ######### next case is tricky with a double negation on the out
-    if ("FC" in part1) and ("G" in part2) and (len(part3)==2) and ("3XH" in part3[0] and "E" in part3[0] and not(is_p_num_p_in_string(part3[0]))) and ("2-3" in part3[1]):
-        #print(parts, 2)
-        #outs = outs + 1 ## the runner on 3rd was not out, but scored due to the error E, unless there is also a "(num)" substring
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(parts, ("FC" in part1), ("G" in part2), (len(part3)==3), ("2-3" in part3[0]), ("1X2" in part3[1]), ("E" in part3[1]), is_p_num_p_in_string(part3[1]), ("B-1" in part3[2]), 2)
-    if ("FC" in part1) and ("G" in part2[0]) and (len(part3)==3) and ("2-3" in part3[0]) and ("1X2" in part3[1]) and ("E" in part3[1]) and (is_p_num_p_in_string(part3[1])) and ("B-1" in part3[2]):
-        #print(parts, is_p_num_p_in_string(part3[1]), 2)
-        outs = outs + 1 ## the runner on 2nd was out, then not out on "E", the out because of a "(num)" substring
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and ("G" in part2) and (len(part3)==1) and ("1X2" in part3[0] and "E" in part3[0] and not(is_p_num_p_in_string(part3[0]))):
-        #print(parts, 2)
-        #outs = outs + 1 ## the runner on 3rd was not out, but scored due to the error E
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and ("G" in part2) and (len(part3)==1) and ("1X3" in part3[0] and "E" in part3[0] and not(is_p_num_p_in_string(part3[0]))):
-        #print(parts, 2)
-        #outs = outs + 1 ## the runner on 3rd was not out, but scored due to the error E
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and ("3XH" in part3[0]):
-        #print(parts, 2)
-        outs = outs + 1
-        runner_on_1st = 1
-        #runner_on_2nd = 1
-        runner_on_3rd = 0
-        #if team_at_bat == 0:
-        #    vs = vs + 2
-        #else:
-        #    hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part2)>0) and ("G" in part2[0]) and (len(part3)==3) and ("2-3" in part3[0]) and ("1X2" in part3[1] and "E" in part3[1] and not(is_p_num_p_in_string(part3[0]))) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #outs = outs + 1 ## the runner on 3rd was not out, but scored due to the error E
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-2" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-1" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(("FC" in part1), (len(part3)==4), ("3XH" in part3[0]), ("E" in part3[0]), ("2-3" in part3[1]), ("1-2" in part3[2]), ("B-1" in part3[3]))
-    if ("FC" in part1) and (len(part3)==4) and ("3XH" in part3[0] and "E" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==4) and ("3XH" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-2" in part3[3]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3XH" in part3[0]) and ("2-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        outs = outs + 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1-H" in part3[0]) and ("B-3" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("2-3" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and not("X" in sum_part3) and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("1X2" in part3[0] and "E" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        #outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("2-3" in part3[0]) and ("1X2" in part3[1] and "E" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and ("2X2" in part3[0]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        #runner_on_1st = 1
-        runner_on_2nd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==1) and ("2X3" in part3[0]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3X" in part3[0]) and ("2-3" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("3X" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and not("X" in sum_part3) and ("2-3" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ### test for runner outs "X" with batter single "FC" 
-    if ("FC" in part1) and (len(part3)==2) and ("X" in sum_part3) and not("B-1" in part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        if base == "B":
-            runner_on_1st = 0
-        if base == "2":
-            runner_on_2nd = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==2) and ("X" in sum_part3) and ("B-1" in part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        if base == "2":
-            runner_on_2nd = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("X" in sum_part3) and ("1-2" in part3) and ("B-1" in part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        if base == "1":
-            runner_on_1st = 0
-        if base == "2":
-            runner_on_2nd = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("1X2" in part3[1]) and ("E" in part3[1]) and ("2-3" in part3[0]) and ("B-1" in part3[2]):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("FC" in part1) and (len(part3)==3) and ("X" in sum_part3) and ("2-3" in part3) and ("B-1" in part3):
-        #print(parts, 2)
-        #print(part1, part2, part3)
-        outs = outs + 1
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "2":
-        #    runner_on_2nd = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(part1, part2, part3,"FC" == part1[:2], len(part3) == 3 ,part3[0][:3] == "3-H", part3[1][:3] == "1-2",part3[2][:3] == "B-1"  )
-    ######### need lots more cases ... ###########
-    if "FC" == part1[:2] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "FC" == part1[:2] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-        if v[7]==0:
-            v = v + ZZ8((0,0,-1,1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,-1,1,0,0,1,0))
-        return reset_state(v, season)
-    if "FC" == part1[:2] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        ## in this case, there was already a runner on 1st+2nd+3rd, so we don't add one
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "FC" == part1[:2] and len(part3) == 2 and part3[0][:3] == "1-3" and part3[1][:3] == "B-1":
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-    if "FC" == part1[:2] and len(part3) == 2 and part3[0][:3] == "1-2" and part3[1][:3] == "B-1":
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,1,0,0,0,0,0))
-    if "FC" == part1[:2] and (len(part3) == 1) and part3[-1][:3] == "B-1":
-        if v[1]==0:
-            v = v + ZZ8((0,1,0,0,0,0,0,0))
-        elif v[2]==0: # runner on 1st is forced to 2nd
-            v = v + ZZ8((0,0,1,0,0,0,0,0))    
-    return reset_state(v, season)
-
-
-def convert_to_state_S(current_game_state, play_record, season = 2023):
-    """
-    *********** programming in progress **********
-
-    This function takes a play record and current game state and returns
-    the modified game state.
-
-    ** It only works currently if the play is a S and does NOT (yet)
-       account for any runners on base advancing. **
-    ** The code below must include use of part(s) 2 and part(s) 3
-       of the "parts" variable below. **
-
-    EXAMPLE:
-        sage: play_record = "play,3,0,lemad001,21,BCBX,S4/G4"
-        sage: current_game_state = (0,0,1,0,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 1, 0, 1, 0, 0, 0)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S4/G4.3-H"
-        sage: current_game_state = (0,0,0,1,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 0, 1, 1, 0, 0)
-        sage: play_record = "play,3,1,duckd001,21,BCBX,S4/G4.1-H"
-        sage: current_game_state = (0,1,0,0,1,0,0,1)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 0, 1, 0, 1, 1)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S4/G4.1-H"
-        sage: current_game_state = (0,1,0,0,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 0, 1, 1, 0, 0)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S7/L7.1-3"
-        sage: current_game_state = (0,1,0,0,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 1, 1, 0, 0, 0)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S7/L7.2-3"
-        sage: current_game_state = (0,0,1,0,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 1, 1, 0, 0, 0)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S7/L7.3-H.2-H"
-        sage: current_game_state = (0,0,1,1,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 0, 0, 1, 2, 0, 0)
-        sage: play_record = "play,3,1,duckd001,21,BCBX,S7/L7.3-H.2-H"
-        sage: current_game_state = (0,0,1,1,1,0,0,1)
-        sage: convert_to_state_S(current_game_state, play_record)
-        (0, 1, 0, 0, 1, 0, 2, 1)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S4/G4.3-H.2-3.1-2"
-        sage: current_game_state = (0,1,1,1,1,0,0,0)
-        sage: convert_to_state_S(current_game_state, play_record)
-         (0, 1, 1, 1, 1, 1, 0, 0)
+    EXAMPLES:
+        sage: _fielding_credit("64(1)3", 0)
+         ('64', False, 2)
+        sage: _fielding_credit("5E4)", 0)
+         ('5E4', True, 3)
+        sage: _fielding_credit("E2/TH", 0)
+         ('E2', True, 2)
 
     """
-    ZZ8 = ZZ^8
-    v = ZZ8(current_game_state)
-    spl_rec = play_record.split(",")
-    field6 = spl_rec[-1]
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    if len(part3)>0 and len(part3[0])>0:
-        sum_part3 = ''.join(part3)
-    elif len(part3)==2 and part3[0]==[]:   ## part3 has form [ [], "xyz"]
-        sum_part3 = part3[1] 
-    else:
-        sum_part3 = part3 
-    outs = v[0]
-    runner_on_1st = v[1]
-    runner_on_2nd = v[2]
-    runner_on_3rd = v[3]
-    inning = v[4]
-    vs = v[5]
-    hs = v[6]
-    team_at_bat = v[7]
-    #if "BX2(74)" in part3:
-    #print(parts, "test2")
-    if "S" == part1[0] and (len(part3)>0) and len(part3[0]) == 0:
-        #print("S", v)
-        if (v[1] == 0):
-            v = v + ZZ8((0,1,0,0,0,0,0,0))
-            return reset_state(v, season)
-        if (v[1] == 1) and (v[2] == 0):
-            v = v + ZZ8((0,0,1,0,0,0,0,0))
-            return reset_state(v, season)
-        if (v[1] == 1) and (v[2] == 1) and (v[3] == 0):
-            v = v + ZZ8((0,0,0,1,0,0,0,0))
-            return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("2XH" in part3[0]) and not("E" in part3[0]):
-        runner_on_1st = 1 ## from the "S"
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        #if team_at_bat == 1:
-        #    hs = hs+2
-        #else:
-        #    vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("3-3" in part3[0]):
-        #print(parts,"3")
-        v = v + ZZ8((0,1,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("1-1" in part3[0]):
-        #print(parts,"3")
-        v = v + ZZ8((0,1,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("2-2" in part3[0]):
-        #print(parts,"3")
-        v = v + ZZ8((0,1,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("BX2" in part3[0]) and ("E" in part3[0]) and not(is_p_num_p_in_string(part3[0])):
-        print("BX2", "3", ("BX2" in part3[0]), ("E" in part3[0]), not(is_p_num_p_in_string(part3[0])))
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 0
-        #outs = outs + 1
-        #if team_at_bat == 1:
-        #    hs = hs+0
-        #else:
-        #    vs = vs+0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        #v = v + ZZ8((0,0,1,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("B-2" in part3[0]):
-        #print(parts,"3")
-        v = v + ZZ8((0,0,1,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("B-3" in part3[0]):
-        #print(parts,"3")
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("1-H" in part3[0]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if ("S" == part1[0]) and (len(part3) == 1) and ("2-H" in part3[0]):
-        #print(parts,"3",v[7])
-        if v[7]==0:
-            v = v + ZZ8((0,1,-1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,1,-1,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("3-H" in part3[0]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,1,0,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,1,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    #print(parts,"3")
-    if "S" == part1[0] and (len(part3) == 2) and ("3-3" in part3[0]) and ("2-2" in part3[1]) and not("E" in part1[0]):
-        #print(("S" == part1[0]), (len(part3) == 2), ("3-3" in part3[0]), ("2-2" in part3[1]), not("E" in part1[0]),"3")
-        runner_on_1st = 1 ## from the "S"
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #outs = outs + 1
-        #if team_at_bat == 1:
-        #    hs = hs+2
-        #else:
-        #    vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-H" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,1,-1,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((0,1,-1,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-H" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((0,0,0,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-H" in part3[0]) and ("1-H" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,-1,0,0,2,0,0))
-        else:
-            v = v + ZZ8((0,0,-1,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("B-2" in part3[1]) and ("E" in part3[0]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("B-2" in part3[1] and "E" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-H" in part3[0]) and ("1-2" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-H" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,0,0,0,2,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-3" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts,"3")
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1-3" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts,"3")
-        v = v + ZZ8((0,-1,1,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-3" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,0,1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-H" in part3[0]) and ("B-3" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,-1,1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,-1,1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-2" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,1,0,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,1,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,1,0,0,0,1,0))
-        return reset_state(v, season)
-    #print(part3, ("S" == part1[0]), ("2XH" in part3[0]), ("1-3" in part3[1]), ("B-2" in part3[2]))
-    #######       conditions involving "X" in part3
-    if "S" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("BX3" in part3[1]) and not("E" in part3[1]):
-        #print(parts, "BX")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((1,-1,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and not("E" in part3[1]) and ("BX2" in part3[1]):
-        #print(parts, "1XH")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-H" in part3[0]) and ("BX2" in part3[1]) and not("E" in part3[1]):
-        #print(parts, "BX")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,-1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((1,0,-1,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1XH" in part3[0]) and ("B-3" in part3[1]):
-        #print(parts, "1XH")
-        v = v + ZZ8((1,-1,0,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("1X2" in part3[0]) and not("E" in part3[0]) and ("2-2" in part3[1]):
-        #print(parts, "1XH")
-        v = v + ZZ8((1,-1,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2XH" in part3[0]) and not("E" in part3[0]) and ("BX2" in part3[1]) and not("E" in part3[1]):
-        #print(parts, "1XH")
-        v = v + ZZ8((2,0,-1,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2XH" in part3[0]) and ("E" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts, "1XH")
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1XH" in part3[2]):
-        #print(parts, "1XH")
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("S" == part1[0]) and (len(part3) == 3) and ("2XH" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, "2XH")
-        v = v + ZZ8((1,-1,0,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2XH" in part3[1]) and ("1-3" in part3[2]):
-        #print(parts, "2XH")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,-1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((1,0,-1,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and ("BX2" in part3[2]):
-        #print(parts, "BX2")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,-1,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("BX2" in part3[2]):
-        #print(parts, "BX2")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,-1,0,0,2,0,0))
-        else:
-            v = v + ZZ8((1,-1,-1,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1X3" in part3[2]) and not("E" in part3[2]):
-        #print(parts, "1X3")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,-1,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((1,0,-1,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2XH" in part3[1]) and not("E" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, "1X3")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,0,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,0,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1X3" in part3[1]) and not("E" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts, "1X3")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,1,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,-1,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1XH" in part3[2]) and ("B-2" in part3[3]):
-        #print(parts, "1X3")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,0,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((1,-1,0,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("BX" in part3[1]):
-        #print(parts, "BX")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,0,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,0,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("3-H" in part3[0]) and ("1X3" in part3[1]):
-        #print(parts, "1X")
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,0,-1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,0,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("BX2" in part3[3]):
-        #print(parts,"3")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+2
-        else:
-            vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1X3" in part3[2]) and not("E" in part3[2]) and ("B-2" in part3[3]):
-        #print(parts,"3")
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+2
-        else:
-            vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #######       conditions NOT involving "X" in part3
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-H" in part3[2]):
-        #print("cts_S", parts,"3")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+3
-        else:
-            vs = vs+3
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,-1,-1,0,3,0,0))
-        else:
-            v = v + ZZ8((0,0,-1,-1,0,0,3,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]):
-        #print(parts,"3")
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+2
-        else:
-            vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-H" in part3[1]) and ("B-3" in part3[2]):
-        #print("cts_S", parts,"3")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+2
-        else:
-            vs = vs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-3" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,-1,1,0,2,0,0))
-        else:
-            v = v + ZZ8((0,-1,-1,1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,0,0,0,2,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,0,1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,1,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("B-3" in part3[3]):
-        #print(parts,"3")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+3
-        else:
-            vs = vs+3
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-        #if v[7]==0:
-        #    v = v + ZZ8((0,-1,0,-1,0,3,0,0))
-        #else:
-        #    v = v + ZZ8((0,-1,0,-1,0,0,3,0))
-        #return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("B-2" in part3[3]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((0,-1,0,-1,0,3,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,-1,0,0,3,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("1X3" in part3[0]):
-        #print(parts,"1X3")
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((1,0,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-3" in part3[0]) and ("1X3" in part3[1]) and not("E" in part3[1]):
-        #print(parts,"1X3")
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((1,0,-1,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("2-3" in part3[0]) and ("1X2" in part3[1]):
-        #print(parts,"1X3")
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((1,0,-1,1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 1 and (len(part3[0])>2) and (part3[0][:3] == "1-3"):
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 1 and (len(part3[0])>2) and (part3[0][:3] == "2-3"):
-        v = v + ZZ8((0,1,-1,1,0,0,0,0))
-    if "S" == part1[0] and (len(part3) == 2) and ("2XH" in part3[0]) and ("1-3" in part3[1]):
-        v = v + ZZ8((1,-1,-1,1,0,0,0,0))
-    if "S" == part1[0] and (len(part3) == 2) and ("2XH" in part3[0]) and ("B-2" in part3[1]):
-        v = v + ZZ8((1,0,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1X3" in part3[1]) and ("B-2" in part3[2]):
-        #print(parts,"3")
-        if v[7]==0:
-            v = v + ZZ8((1,-1,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((1,-1,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and ("2-H" in part3[0]) and ("1-2" in part3[1]):
-        if v[7] == 0:
-            v = v + ZZ8((0,-1,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and ("2-H" in part3[0]) and ("B-2" in part3[1]):
-        if v[7] == 0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and (len(part3[0])>2) and (part3[0][:3] == "2-H") and part3[1][:3] == "1-3":
-        if v[7]==0:
-            v = v + ZZ8((0,0,-1,1,0,1,0,0))
-        if v[7]==1:
-            v = v + ZZ8((0,0,-1,1,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and ("2-H" in part3[0]) and ("B-H" in part3[1]):
-        if v[7] == 0:
-            v = v + ZZ8((0,0,-1,0,0,2,0,0))
-        else:
-            v = v + ZZ8((0,0,-1,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 1 and (len(part3[0])>2) and (part3[0][:3]=="1-2"):
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,1,0,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-3" and part3[1][:3]=="1-2":
-        ## in this case, there was already a runner on 1st, 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]):
-        ## in this case, there was already a runner on 1st,2nd,3rd, so we don't add one
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((0,0,0,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((0,0,0,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-2" in part3[3]):
-        ## in this case, there was already a runner on 1st,2nd,3rd, so we don't add one
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((0,-1,0,0,0,2,0,0))
-        else:
-            v = v + ZZ8((0,-1,0,0,0,0,2,0))
-        return reset_state(v, season)
-    ###### test for "1X", "2X", "3X"
-    if ("S" == part1[0]) and not("SB" in part1) and (len(part3)<=2) and ("BX" in sum_part3):
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        if ("S" == part1[0]) and (len(part3)==1) or (len(part3)==2 and len(part3[0])==0):
-            return reset_state(v, season)
-        if (len(part3)==2) and ("2-H" in part3[0]) and ("X" in part3[1]):
-            runner_on_2nd = 0
-            runner_on_2nd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("X" in part3[0]):
-        #print(parts)
-        i0 = part3[0].index("X")
-        base = part3[0][i0-1]
-        if base == "1":
-            v = v + ZZ8((1,0,0,0,0,0,0,0))
-        elif base == "2":
-            v = v + ZZ8((1,0,-1,0,0,0,0,0))
-        elif base == "3":
-            v = v + ZZ8((1,0,0,-1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("X" in part3[1]) and ("3-H" in part3[0]):
-        i0 = part3[1].index("X")
-        base = part3[1][i0-1]
-        #print(parts, i0, base)
-        if (base == "1") or (base=="B"):
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,1,0,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,1,0,-1,0,0,1,0))
-        if base == "2":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,1,0,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,1,0,-1,0,0,1,0))
-        if base == "3":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,1,0,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,1,0,-1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 2) and ("X" in part3[1]) and ("2-H" in part3[0]):
-        i0 = part3[1].index("X")
-        base = part3[1][i0-1]
-        #print(parts, i0, base)
-        if (base == "1") or (base=="B"):
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,0,-1,0,0,1,0,0))
-            else:
-                v = v + ZZ8((1,0,-1,0,0,0,1,0))
-        if base == "2":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,1,-1,0,0,1,0,0))
-            else:
-                v = v + ZZ8((1,1,-1,0,0,0,1,0))
-        if base == "3":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,1,-1,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,1,-1,-1,0,0,1,0))
-        return reset_state(v, season)
-    #print("BX2", parts, ("2-H" in part3[0]), ("1-3" in part3[1]), ("BX2" in part3[2]))
-    if "S" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0])  and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("BX1" in part3[3]):
-        #print("BX2",parts)
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,-1,0,0,2,0,0))
-        else:
-            v = v + ZZ8((1,-1,-1,0,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1XH" in part3[1]) and ("B-2" in part3[2]):
-        runner_on_2nd = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("BX2" in part3[2]):
-        #print("BX2",parts)
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,-1,-1,1,0,1,0,0))
-        else:
-            v = v + ZZ8((1,-1,-1,1,0,0,1,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("BX2" in part3[2]):
-        #print("BX2",parts)
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,-1,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((1,0,-1,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1X2" in part3[2]):
-        #print("BX2",parts)
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((1,0,-1,-1,0,2,0,0))
-        else:
-            v = v + ZZ8((1,0,-1,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("X" in part3[1]) and ("1-2" in part3[2]):
-        #print(parts)
-        i0 = part3[1].index("X")
-        base = part3[1][i0-1]
-        if base == "1":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,-1,1,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,-1,1,-1,0,0,1,0))
-        if base == "2":     ## already a runner on 2nd
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,-1,0,-1,0,1,0,0))
-            else:
-                v = v + ZZ8((1,-1,0,-1,0,0,1,0))
-        if base == "3":     ## doesn't make sense/won't occur
-            v = v + ZZ8((1,1,-1,-1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("X" in part3[2]):
-        #print(parts)
-        i0 = part3[2].index("X")
-        base = part3[2][i0-1]
-        if base == "1":
-            if v[7]==0:                            ## team_at_bat = v[7]
-                v = v + ZZ8((1,-1,-1,0,0,1,0,0))
-            else:
-                v = v + ZZ8((1,-1,-1,0,0,0,1,0))
-        if base == "2":     ## doesn't make sense/won't occur
-            v = v + ZZ8((1,1,-1,0,0,0,0,0))
-        if base == "3":     ## doesn't make sense/won't occur
-            v = v + ZZ8((1,1,-1,-1,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 1) and ("1X" in part3[0]):
-        #print("1X", parts)
-        v = v + ZZ8((1,0,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and ("X" in part3[0]) and ("B-1" in part3[1]):
-        #print(parts)
-        i0 = part3[0].index("X")
-        base = part3[0][i0-1]
-        if base == "1":
-            v = v + ZZ8((1,1,0,0,0,0,0,0))
-        if base == "2":
-            v = v + ZZ8((1,1,-1,0,0,0,0,0))
-        if base == "3":
-            v = v + ZZ8((1,1,0,-1,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 2 and ("X" in part3[0]) and ("1-2" in part3[1]):
-        #print(parts)
-        i0 = part3[0].index("X")
-        base = part3[0][i0-1]
-        if base == "1":      # doesn't really make sense
-            v = v + ZZ8((1,0,1,0,0,0,0,0)) 
-        if base == "2":      # take a runner off 1st, 2nd then put one back on 2nd
-            v = v + ZZ8((1,-1,0,0,0,0,0,0))
-        if base == "3":      # take a runner off 1st, 3rd then put one on 2nd
-            v = v + ZZ8((1,-1,1,-1,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 2 and ("X" in part3[0]) and ("B-2" in part3[1]):
-        #print(parts)
-        i0 = part3[0].index("X")
-        base = part3[0][i0-1]
-        if base == "1":
-            v = v + ZZ8((1,-1,1,0,0,0,0,0))
-        if base == "2":
-            v = v + ZZ8((1,0,1,0,0,0,0,0))
-        if base == "3":
-            v = v + ZZ8((1,0,1,-1,0,0,0,0))
-    ###### test for "BX"
-    if "S" == part1[0] and (len(part3) == 1) and ("BX" in part3[0]):
-        #print("BX", parts)
-        v = v + ZZ8((1,0,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and (part3[0][:3]=="3-H") and ("BX" in part3[1]) and v[7]==0:
-        #print(parts)
-        v = v + ZZ8((1,0,0,-1,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 2 and (part3[0][:3]=="3-H") and ("BX" in part3[1]) and v[7]==1:
-        v = v + ZZ8((1,0,0,-1,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="1-2" and v[7]==0:
-        ## in this case, there was already a runner on 1st, 3rd, so we don't add one
-        #print(parts)
-        v = v + ZZ8((0,0,1,-1,0,1,0,0))
-    ###### most test for "BX"
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="2-3") and (part3[1][:3]=="1-2") and ("BX" in part3[2]):
-        #print(parts)
-        v = v + ZZ8((1,0,0,1,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="3-H") and (part3[1][:3]=="1-3") and ("BX" in part3[2]) and v[7]==0:
-        #print(parts)
-        v = v + ZZ8((1,-1,0,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="3-H") and (part3[1][:3]=="1-3") and ("BX" in part3[2]) and v[7]==1:
-        #print(parts)
-        v = v + ZZ8((1,-1,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="2-H") and (part3[1][:3]=="1-2") and ("BX" in part3[2]) and v[7]==0:
-        #print(parts)
-        v = v + ZZ8((1,-1,0,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="2-H") and (part3[1][:3]=="1-2") and ("BX" in part3[2]) and v[7]==1:
-        #print(parts)
-        v = v + ZZ8((1,-1,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="2-H") and (part3[1][:3]=="1-3") and ("BX" in part3[2]) and v[7]==0:
-        #print(parts)
-        v = v + ZZ8((1,-1,-1,1,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 3 and (part3[0][:3]=="2-H") and (part3[1][:3]=="1-3") and ("BX" in part3[2]) and v[7]==1:
-        #print(parts)
-        v = v + ZZ8((1,-1,-1,1,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and (part3[0][:3]=="2-3") and ("BX" in part3[1]):
-        #print(parts)
-        v = v + ZZ8((1,0,-1,1,0,0,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and ("BX" in part3[1]) and v[7]==0:
-        #print(parts)
-        v = v + ZZ8((1,0,-1,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and ("BX" in part3[1]) and v[7]==1:
-        v = v + ZZ8((1,0,-1,0,0,0,1,0))
-    ##### testing longer cases
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and ("1-2" in part3[1]) and v[7]==1:
-        ## in this case, there was already a runner on 1st, 3rd, so we don't add one
-        v = v + ZZ8((0,0,1,-1,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="1-3" and v[7]==0:
-        ## in this case, there was already a runner on 1st, 3rd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="1-3" and v[7]==1:
-        ## in this case, there was already a runner on 1st, 3rd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-3" and v[7]==0:
-        ## in this case, there was already a runner on 3rd, so we don't add one
-        v = v + ZZ8((0,1,-1,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-3" and v[7]==1:
-        ## in this case, there was already a runner on 3rd, so we don't add one
-        v = v + ZZ8((0,1,-1,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and ("3-H" in part3[0]) and ("2-H" in part3[1]) and v[7]==0:
-        v = v + ZZ8((0,1,-1,-1,0,2,0,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and len(part3) == 2 and ("3-H" in part3[0]) and ("2-H" in part3[1]) and v[7]==1:
-        v = v + ZZ8((0,1,-1,-1,0,0,2,0))
-        return reset_state(v, season)
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]) and (v[7]==0):
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,0,-1,0,2,0,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]) and v[7]==1:
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,0,-1,0,0,2,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        ## in this case, there are 2 HRs
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,1,0,0,0,1,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]) and v[7]==1:
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,-1,-1,0,0,2,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]) and v[7]==0:
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,-1,-1,0,2,0,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and v[7]==1:
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,-1,0,0,0,2,0))
-    if "S" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and v[7]==0:
-        ## in this case, there are 2 HRs
-        v = v + ZZ8((0,0,-1,0,0,2,0,0))
-    if "S" == part1[0] and len(part3) == 3 and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-        ## in this case, there was already a runner on 1st,2nd,3rd, so we don't add one
-        if v[7]==0:                            ## team_at_bat = v[7]
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 1 and (len(part3[0])>2) and (part3[0][:3]=="1-H") and v[7]==0:
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 1 and (len(part3[0])>2) and (part3[0][:3]=="1-H") and v[7]==1:
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 1 and part3[0][:3]=="1-H" and v[7]==1:
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 1 and part3[0][:3]=="2-H" and v[7]==0:
-        v = v + ZZ8((0,1,-1,0,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 1 and part3[0][:3]=="2-H" and v[7]==1:
-        v = v + ZZ8((0,1,-1,0,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 1 and part3[0][:3]=="3-H" and v[7]==0:
-        v = v + ZZ8((0,1,0,-1,0,1,0,0))
-    if "S" == part1[0] and len(part3) == 1 and part3[0][:3]=="3-H" and v[7]==1:
-        v = v + ZZ8((0,1,0,-1,0,0,1,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-H" and v[7]==0:
-        v = v + ZZ8((0,1,-1,-1,0,2,0,0))
-    if "S" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-H" and v[7]==1:
-        v = v + ZZ8((0,1,-1,-1,0,0,2,0))
-    return reset_state(v, season)
+    j = i
+    if j < len(s) and s[j] == "E":
+        return s[j:j+2], True, j+2
+    while j < len(s) and s[j].isdigit():
+        j = j + 1
+    if j < len(s) and s[j] == "E":
+        return s[i:j+2], True, j+2
+    return s[i:j], False, j
 
-
-def convert_to_state_D(current_game_state, play_record, season = 2023):
+def _paren_groups(s):
     """
-    *********** programming in progress **********
+    Returns the list of top-level parenthesized groups at the start of s
+    (without the parentheses), and the rest of s.
 
-    This function takes a play record and current game state and returns
-    the modified game state.
-
-    ** It only works currently if the play is a S and does NOT (yet)
-       account for any runners on base advancing. **
-    ** The code below must include use of part(s) 2 and part(s) 3
-       of the "parts" variable below. **
-
-    EXAMPLE:
-        sage: play_record = "play,3,0,lemad001,21,BCBX,D9/L9D"
-        sage: current_game_state = (0,0,0,0,1,0,0,0)
-        sage: convert_to_state_D(current_game_state, play_record)
-         (0, 0, 1, 0, 1, 0, 0, 0)
-        sage: play_record = "play,3,1,duckd001,21,BCBX,D4/G4.1-3"
-        sage: current_game_state = (0,1,0,0,1,0,0,1)
-        sage: convert_to_state_D(current_game_state, play_record)
-         (0, 0, 1, 1, 1, 0, 0, 1)
-        sage: play_record = "play,3,1,duckd001,21,BCBX,D4/G4.2-H"
-        sage: current_game_state = (0,0,1,0,1,0,0,1)
-        sage: convert_to_state_D(current_game_state, play_record)
-         (0, 0, 1, 0, 1, 0, 1, 1)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,D4/G4.2-3"
-        sage: current_game_state = (0,0,1,0,1,0,0,0)
-        sage: convert_to_state_D(current_game_state, play_record)
-         (0, 0, 1, 1, 1, 0, 0, 0)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,D4/G4.3-H"
-        sage: current_game_state = (0,0,0,1,1,0,0,0)
-        sage: convert_to_state_D(current_game_state, play_record)
-         (0, 0, 1, 0, 1, 1, 0, 0)
+    EXAMPLES:
+        sage: _paren_groups("(E1/TH)(NR)(UR);B-1")
+         (['E1/TH', 'NR', 'UR'], ';B-1')
 
     """
-    ZZ8 = ZZ^8
-    v = ZZ8(current_game_state)
-    spl_rec = play_record.split(",")
-    field6 = spl_rec[-1]
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    outs = v[0]
-    runner_on_1st = v[1]
-    runner_on_2nd = v[2]
-    runner_on_3rd = v[3]
-    inning = v[4]
-    vs = v[5]
-    hs = v[6]
-    team_at_bat = v[7]
-    if len(part3)>0 and len(part3[0])>0:
-        sum_part3 = ''.join(part3)
-    elif len(part3)==2 and part3[0]==[]:   ## part3 has form [ [], "xyz"]
-        sum_part3 = part3[1] 
-    else:
-        sum_part3 = part3 
-    ## test for "DGR"
-    if ("DGR" == part1) and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if v[7]==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        #print(parts,len(part3),v)
-        return reset_state(v, season)
-    if ("DGR" == part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("DGR" == part1) and (len(part3) == 2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("DGR" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-H" in part3[1]):
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,-1,0,2,0,0))
-        else:
-            #print(parts, 2)
-            v = v + ZZ8((0,0,0,-1,0,0,2,0))
-        return reset_state(v, season)
-    if ("DGR" == part1) and (len(part3) == 1) and ("3-H" in part3[0]):
-        if v[7]==0:
-            v = v + ZZ8((0,0,1,-1,0,1,0,0))
-        else:
-            #print(parts, 2)
-            v = v + ZZ8((0,0,1,-1,0,0,1,0))
-        return reset_state(v, season)
-    if ("DGR" == part1) and (len(part3) == 1) and ("2-H" in part3[0]):
-        #print(parts, v)
-        if v[7]==0:
-            v = v + ZZ8((0,0,0,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,0,0,0,0,0,1,0))
-        return reset_state(v, season)
-    if "DGR" == part1 and len(part3) == 1 and (len(part3[0])==0):
-        if runner_on_1st==1 and runner_on_2nd==0:
-            v = v + ZZ8((0,-1,1,1,0,0,0,0))
-        if runner_on_1st==0 and runner_on_2nd==1:
-            #print(parts, 2)
-            v = v + ZZ8((0,0,0,1,0,0,0,0))
-            return reset_state(v, season)
-        if runner_on_1st==0 and runner_on_2nd==0:
-            v = v + ZZ8((0,0,1,0,0,0,0,0))
-        return reset_state(v, season)
-    #### fallback case:
-    if "DGR" in part1:
-        runner_on_2nd = 1
-        if runner_on_1st==1:
-            runner_on_1st = 0
-            runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##########################################################################################
-    if "D" == part1[0] and (len(part3) == 1) and ("1-3" in part3[0]):
-        #outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ######### only valid if there is no out on the play
-    ## test for "X"
-    if "D" == part1[0] and (len(part3) == 1) and ("BX2" in part3[0]):
-        outs = outs + 1
-        runner_on_2nd = 0
-        runner_on_1st = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 1) and ("X" in part3[0]):
-        outs = outs + 1
-        runner_on_2nd = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("1XH" in part3[0]) and not("E" in part3[0]) and ("B-3" in part3[1]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("X" in part3[1]) and ("3-H" in part3[0]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("X" in part3[1]) and ("2-H" in part3[0]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(part1, ("D" == part1), (len(part3)==2), ("1-H" in part3[0]), ("E" in part3[1]), ("BX3" in part3[1]))
-    if ("D" in part1) and (len(part3)==2) and ("1-H" in part3[0]) and ("E" in part3[1]) and ("BX3" in part3[1]):
-        if "(" in part3[1]:
-            bx3e = part3[1].split("(")
-            if not("E" in bx3e[1]): # there is an out at 3rd
-                runner_on_1st = 0
-                runner_on_2nd = 0
-                runner_on_3rd = 0
-                outs = outs + 1
-                #print("2", outs)
-            if ("E" in bx3e[1]): # there is no out at 3rd
-                runner_on_1st = 0
-                runner_on_2nd = 0
-                runner_on_3rd = 1
-                #outs = outs + 1
-                #print("2", outs)
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 2) and ("1-H" in part3[0]) and ("BX" in part3[1]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 2) and ("3-H" in part3[0]) and ("B-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 2) and ("2-H" in part3[0]) and ("B-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 2) and ("2-H" in part3[0]) and ("B-1" in part3[1]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("D+3part-part3", ("D" == part1[0]), (len(part3) == 3), ("3-H" in part3[0]), ("1XH" in part3[1]), ("B-3" in part3[2]), not("E" in part3[1]))
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1XH" in part3[1]) and ("B-3" in part3[2]) and not("E" in part3[1]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1XH" in part3[1]) and ("B-3" in part3[2]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("D+4part-part3", ("D" == part1[0]), (len(part3) == 4), ("3-H" in part3[0]), ("2-H" in part3[1]), ("1-H" in part3[2]), ("BX3" in part3[3]), not("E" in part3[3]))
-    if ("D" == part1[0]) and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("BX3" in part3[3]) and not("E" in part3[3]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ############# going back to not "X"
-    if "D" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-H" in part3[1]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-3" in part3[1]):
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]):
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-3" in part3[2]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-3" in part3[2]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-H" in part3[1]) and ("B-3" in part3[2] and "E" in part3[2]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(parts)
-    #if (len(part3) == 4):
-    #    print(("3-H" in part3[0]), ("2-H" in part3[1]), ("1XH" in part3[2]), ("B-3" in part3[3]))
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("X" in part3[2]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("1-H" in part3[1]) and ("X" in part3[2]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("BX3" in part3[2]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1XH" in part3[2]) and ("B-3" in part3[3]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("BX2" in part3[3]):
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "D" == part1[0] and (len(part3) == 2) and ("X" in part3[0] or "X" in part3[1]):
-        outs = outs + 1
-        runner_on_2nd = 1
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        #if base == "B":
-        #    runner_on_1st = 0
-        if base == "1":
-            runner_on_1st = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ## tests for not "X":
-    if "D" == part1[0] and (len(part3)>0) and (len(part3[0]) == 0):
-        v = v + ZZ8((0,0,1,0,0,0,0,0))
-    if ("D" == part1[0]) and (len(part3) == 1) and ("B-3" in part3[0]):
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-    if ("D" == part1[0]) and (len(part3) == 1) and ("1-3" in part3[0]):
-        v = v + ZZ8((0,-1,0,1,0,0,0,0))
-    if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="2-3":
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,1,0,0,0,0))
-    if "D" == part1[0] and len(part3) == 2 and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        if v[7]==0:
-            v = v + ZZ8((0,-1,1,0,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,1,0,0,0,1,0))
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-3" in part3[1]):
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        #print(part3)
-        if v[7]==0:
-            v = v + ZZ8((0,-1,1,1,0,1,0,0))
-        else:
-            v = v + ZZ8((0,-1,1,1,0,0,1,0))
-        return reset_state(v, season)
-    if ("D" == part1[0]) and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("B-3" in part3[3]):
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        #print(part3)
-        if v[7]==0:
-            v = v + ZZ8((0,-1,-1,0,0,3,0,0))
-        else:
-            v = v + ZZ8((0,-1,-1,0,0,0,3,0))
-        return reset_state(v, season)
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and part3[1][:3]=="1-3" and v[7]==0:
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        v = v + ZZ8((0,-1,0,1,0,1,0,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and part3[1][:3]=="1-3" and v[7]==1:
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        #print(part3)
-        v = v + ZZ8((0,-1,0,1,0,0,1,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-3" and v[7]==0:
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,1,0,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-3" and v[7]==1:
-        ## in this case, there was already runners on 2nd+3rd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,0,1,0))
-    #if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="1-H" and v[7]==0:
-    #    v = v + ZZ8((0,0,1,0,0,1,0,0))
-    #if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="1-H" and v[7]==1:
-    #    v = v + ZZ8((0,0,1,0,0,0,1,0))
-    if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="2-H" and v[7]==0:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,1,0,0))
-    if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="2-H" and v[7]==1:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,0,0,0,1,0))
-    if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="3-H" and v[7]==0:
-        v = v + ZZ8((0,0,1,-1,0,1,0,0))
-    if "D" == part1[0] and len(part3) == 1 and part3[0][:3]=="3-H" and v[7]==1:
-        v = v + ZZ8((0,0,1,-1,0,0,1,0))
-    if "D" == part1[0] and len(part3) == 1 and ("1-H" in part3[0]) and v[7]==0:
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,-1,1,0,0,1,0,0))
-    if "D" == part1[0] and len(part3) == 1 and ("1-H" in part3[0]) and v[7]==1:
-        ## in this case, there was already a runner on 1st, so we don't add one
-        v = v + ZZ8((0,-1,1,0,0,0,1,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and part3[1][:3]=="1-H" and v[7]==0:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,-1,0,0,0,2,0,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="2-H" and part3[1][:3]=="1-H" and v[7]==1:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,-1,0,0,0,0,2,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-H" and v[7]==0:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,-1,0,2,0,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="2-H" and v[7]==1:
-        ## in this case, there was already a runner on 2nd, so we don't add one
-        v = v + ZZ8((0,0,0,-1,0,0,2,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="1-H" and v[7]==0:
-        v = v + ZZ8((0,-1,1,-1,0,2,0,0))
-    if "D" == part1[0] and len(part3) == 2 and part3[0][:3]=="3-H" and part3[1][:3]=="1-H" and v[7]==1:
-        v = v + ZZ8((0,-1,1,-1,0,0,2,0))
-    return reset_state(v, season)
+    groups = []
+    while s.startswith("("):
+        depth = 0
+        for k in range(len(s)):
+            if s[k] == "(":
+                depth = depth + 1
+            elif s[k] == ")":
+                depth = depth - 1
+                if depth == 0:
+                    break
+        groups.append(s[1:k])
+        s = s[k+1:]
+    return groups, s
 
-def convert_to_state_T(current_game_state, play_record, season = 2023):
+def _split_outside_parens(s, sep):
     """
-    *********** programming in progress **********
+    Splits the string s at each character sep that is not inside parentheses.
 
-    This function takes a play record and current game state and returns
-    the modified game state.
-
-
-    EXAMPLE:
-        sage: play_record = "play,3,0,lemad001,21,BCBX,T9/L9D"
-        sage: current_game_state = (0,1,1,0,1,0,0,0)
-        sage: convert_to_state_T(current_game_state, play_record)
-         (0, 0, 0, 1, 1, 2, 0, 0)
+    EXAMPLES:
+        sage: _split_outside_parens("2-H(E1/TH)(NR);1-2", ";")
+         ['2-H(E1/TH)(NR)', '1-2']
+        sage: _split_outside_parens("FC1/BG1S-.2-H(E1/TH)(NR)", ".")
+         ['FC1/BG1S-', '2-H(E1/TH)(NR)']
 
     """
-    ZZ8 = ZZ^8
-    v = ZZ8(current_game_state)
-    gm_st = v
-    outs = gm_st[0]
-    runner_on_1st = gm_st[1]
-    runner_on_2nd = gm_st[2]
-    runner_on_3rd = gm_st[3]
-    inning = gm_st[4]
-    vs = gm_st[5]
-    hs = gm_st[6]
-    team_at_bat = gm_st[7]
-    play_record = play_record.rstrip()
-    spl_rec = play_record.split(",")
-    field6 = spl_rec[-1]
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    v1 = v[1]
-    v2 = v[2]
-    v3 = v[3]
-    if ("T" == part1[0]) and (len(part3) == 1) and ("B-H" in part3[0]):
-        #print(part3)
-        if team_at_bat==0:
-            vs = vs + 1
+    parts = []
+    depth = 0
+    cur = ""
+    for c in s:
+        if c == "(":
+            depth = depth + 1
+        elif c == ")":
+            depth = depth - 1
+        if c == sep and depth == 0:
+            parts.append(cur)
+            cur = ""
         else:
-            hs = hs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("T" == part1[0]) and (len(part3) == 1) and ("BXH" in part3[0]):
-        #print(part3)
-        v = v + ZZ8((1,0,0,0,0,0,0,0))
-        return reset_state(v, season)
-    if "T" == part1[0] and (len(part3) == 2) and ("1-H" in part3[0]) and ("B-H" in part3[1]):
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 2
-        else:
-            hs = hs + 2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "T" == part1[0] and (len(part3) == 3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-H" in part3[2]):
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "T" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]):
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "T" == part1[0] and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]):
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if "T" == part1[0] and (len(part3) == 4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("BXH" in part3[3]) and not("E" in part3[3]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs + 3
-        else:
-            hs = hs + 3
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##########################################################################################
-    ######### only valid if there is no out on the play
-    if "T" == part1[0]:
-        if v[7]==0:
-            cgs = (v[0],0,0,1,v[4],v[5]+v1+v2+v3,v[6],v[7])
-            return reset_state(cgs, season)
-        if v[7]==1:
-            cgs = (v[0],0,0,1,v[4],v[5],v[6]+v1+v2+v3,v[7])
-            return reset_state(cgs, season)
+            cur = cur + c
+    parts.append(cur)
+    return parts
 
-def convert_to_state_E(current_game_state, play_record, season = 2023):
+def _runner_event(s, adv, play):
     """
-    *********** programming in progress **********
+    Processes a runner event (SB, CS, PO, POCS, POSB, possibly several
+    separated by ";") at the start of s, updating adv and play in place.
+    Returns the unread rest of s.
+    """
+    while True:
+        m = re.match(r"(POCS|POSB|PO|CS|SB)([1-4])", s)
+        if m is None:
+            return s
+        kind = m.group(1)
+        b = int(m.group(2))
+        s = s[m.end():]
+        groups, s = _paren_groups(s)
+        if kind in ["SB", "POSB"]:
+            adv[b-1] = b
+            for g in groups:
+                if g in ["UR", "TUR"]:
+                    adv[b-1] = 4
+        elif kind in ["CS", "POCS"]:
+            r = b - 1                    # the runner was on base b-1
+            for g in groups:
+                if len(g) > 0 and (g[0].isdigit() or g[0] == "E"):
+                    credit, safe, j = _fielding_credit(g, 0)
+                    if safe:
+                        adv[r] = b       # an error lets the runner reach base b
+                    play[r] = credit
+                elif g in ["UR", "TUR"] and adv[r] >= 4:
+                    adv[r] = 4
+        else:                            # PO: pickoff of the runner on base b
+            for g in groups:
+                if len(g) > 0 and (g[0].isdigit() or g[0] == "E"):
+                    credit, safe, j = _fielding_credit(g, 0)
+                    play[b] = credit
+        if s.startswith(";"):
+            s = s[1:]
+        else:
+            return s
 
-    This function takes a play record and current game state and returns
-    the modified game state.
+def parse_retrosheet_event(event_text):
+    """
+    Parses the event field (the last field) of a Retrosheet play record.
 
+    Returns a pair (dest, out) of lists of length 4, indexed by
+    0 = batter, 1 = runner on 1st, 2 = runner on 2nd, 3 = runner on 3rd:
+    * dest[i] is the base the runner ends on (1, 2, 3, or 4 = scored),
+      or 0 if the event doesn't move him,
+    * out[i] is True if that runner (or the batter) is put out.
+    A runner with dest[i] = 0 who is not out stays where he was.
 
-    EXAMPLE:
-        sage: play_record = 
-        sage: current_game_state = 
-        sage: convert_to_state_E(current_game_state, play_record)
-         
+    EXAMPLES:
+        sage: parse_retrosheet_event("S9/L9.1-3;BX2(954)")
+         ([0, 3, 0, 0], [True, False, False, False])
+        sage: parse_retrosheet_event("DI.2-3")
+         ([0, 0, 3, 0], [False, False, False, False])
+        sage: parse_retrosheet_event("K+WP.3-H(NR);1-2")
+         ([0, 2, 0, 4], [True, False, False, False])
+        sage: parse_retrosheet_event("K+PB.1-2;B-1")
+         ([1, 2, 0, 0], [False, False, False, False])
+        sage: parse_retrosheet_event("64(1)3/GDP")
+         ([0, 0, 0, 0], [True, True, False, False])
+        sage: parse_retrosheet_event("5(2)4(1)/GDP/G5.B-1")
+         ([1, 0, 0, 0], [False, True, True, False])
+        sage: parse_retrosheet_event("CS3(25).1-2")
+         ([0, 2, 0, 0], [False, False, True, False])
+        sage: parse_retrosheet_event("E1/G23-.3-H;2-H(E1/TH)(NR)(UR);1-H(NR)(UR);B-3")
+         ([3, 4, 4, 4], [False, False, False, False])
 
     """
-    ZZ8 = ZZ^8
-    v = ZZ8(current_game_state)
-    gm_st = v
-    outs = gm_st[0]
-    runner_on_1st = gm_st[1]
-    runner_on_2nd = gm_st[2]
-    runner_on_3rd = gm_st[3]
-    inning = gm_st[4]
-    vs = gm_st[5]
-    hs = gm_st[6]
-    team_at_bat = gm_st[7]
-    play_record = play_record.rstrip()
-    spl_rec = play_record.split(",")
-    field6 = spl_rec[-1]
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    v1 = v[1]
-    v2 = v[2]
-    v3 = v[3]
-    #print("E -- ", parts, "DP" in part2, outs)
-    #print(part3, ("E" in part1), (len(part3)==2), ("2XH" in part3[0]), ("E" in part3[0]), is_p_num_p_in_string(part3[0]), ("B-3" in part3[1]))
-    if ("FLE" in part1):
-        return reset_state(v, season)
-    if ("3E1" in part1) and (len(part3)>0) and (len(part3[0])==0):
-        #print(parts,part2=="DP",outs)
-        runner_on_1st = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)>0) and (len(part3[0])==0) and not("CS" in part1) and not("EV" in part1):
-    #print(parts,part2=="DP",outs)
-        runner_on_1st = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==1) and ("2-3" in part3[0]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==1) and ("2-H" in part3[0]):
-        #print(parts,part3[0]=="2-3",outs)
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        #outs = outs+1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==1) and ("1-2" in part3[0]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 0
-        #outs = outs+1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("2XH" in part3[1]) and not("E" in part3[1]):
-        #print(parts,part3[0]=="2-3",outs)
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs+1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("PO" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("1-2" in part3[1]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("EV" in part1) and (len(part3)==1) and ("BX3(" in part3[0]): ## "Bx3(num" means the error doesn't negate the out 
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs+1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("EV" in part1) and (len(part3)==1) and ("B-3" in part3[0]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("EV" in part1) and (len(part3)==1) and ("B-2" in part3[0]):
-        #print(parts,part3[0]=="2-3",outs)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==1) and (part3[0]=="B-1") and not("EV" in part1):
-        runner_on_1st = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("1-2" in part3[0]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("2-3" in part3[0]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("1-3" in part3[0]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("2-H" in part3[0]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("3-H" in part3[0]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("G" in part2) and (len(part3)==1) and (part3[0]=="1-2") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("G" in part2) and (len(part3)==1) and (part3[0]=="2-2") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and ("G" in part2) and (len(part3)==1) and (part3[0]=="2-3") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("1X3" in part3[0]) and not("EV" in part1):
-        #print(parts, "E" in part1, vs, hs, outs, (len(part3)==1), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and ("BX2(" in part3[0]) and not("E" in part3[0]) and not("EV" in part1): ## error not negated
-        #print(parts, "E" in part1, vs, hs, outs, (len(part3)==1), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        #runner_on_3rd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==1) and (part3[0]=="1-2") and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1XH(" in part3[0]) and not("E" in part3[0]) and (part3[1]=="B-1") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("3-H" in part3[0]) and (part3[1]=="2-3") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("B-3" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("2-H" in part3[0]) and ("B-3" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("2-H" in part3[0]) and ("1-2" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("3-H" in part3[0]) and (part3[1]=="1-2") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("1-H" in part3[0]) and (part3[1]=="B-2") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1-H" in part3[0]) and (part3[1]=="B-1") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and ("3-H" in part3[0]) and (part3[1]=="B-1") and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-1" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="2-3"), (part3[1]=="1-2"))
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="2-3"), (part3[1]=="1-2"))
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("BX2(" in part3[1]) and not("E" in part3[1]):
-        #print(parts, 2)
-        outs = outs + 1 ## the runner from 2nd was not 
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2XH" in part3[0] and "E" in part3[0] and not(is_p_num_p_in_string(part3[0]))) and ("B-3" in part3[1]):
-        #print(parts, 2)
-        #outs = outs + 1 ## the runner from 2nd was not out, but scored due to the error E, unless there is also a "(num)" substring
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(part3, ("E" in part1), (len(part3)==2), ("2XH" in part3[0]), ("E" in part3[0]), is_p_num_p_in_string(part3[0]), ("B-3" in part3[1]))
-    if ("E" in part1) and (len(part3)==2) and ("2XH" in part3[0] and "E" in part3[0] and (is_p_num_p_in_string(part3[0]))) and ("B-3" in part3[1]):
-        #print(parts, 2)
-        outs = outs + 1 ## the runner from 2nd is out, scored even with the error E, because there is also a "(num)" substring
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat == 0:
-        #    vs = vs + 1
-        #else:
-        #    hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2XH" in part3[0]) and ("B-1" in part3[1] and not("E" in part3[0])) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("2XH" in part3[0] and ("(E" in part3[0])) and ("B-3" in part3[1]) and not("EV" in part1):
-        #print(parts, "E" in part1,vs,hs,outs,(len(part3)==2), (part3[0]=="3-H"), (part3[1]=="B-1"))
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("BX2" in part3[1] and not("E" in part3[1])) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-2" in part3[1]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("BX2" in part3[1]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and (part3[0]=="1-3") and (part3[1]=="B-1") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and (part3[0]=="2-3") and (part3[1]=="B-2") and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and (part3[0]=="2-3") and (part3[1]=="B-1") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==2) and (part3[0]=="1-2") and (part3[1]=="B-1") and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("B-2" in part3[1]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
+    adv = [0, 0, 0, 0]
+    play = ["", "", "", ""]
+    kind = ""
+    for c in "!#?":                                    ## scorer's annotations (exceptional play, etc.)
+        event_text = event_text.replace(c, "")
+    main_adv = _split_outside_parens(event_text.strip(), ".")
+    main = main_adv[0]
+    advances = ".".join(main_adv[1:])
+    head = _split_outside_parens(main, "/")[0]
+    head = head.replace("SBH", "SB4").replace("CSH", "CS4")
+    m = re.match(r"[A-Z]*", head)
+    token = m.group(0)
+    rest = head[m.end():]
+    if token == "":                                    ## fielded out, e.g. 63, 64(1)3, 8(B)84(2)
+        kind = "OUT"
+        adv[0] = 1
+        i = 0
+        while i < len(rest) and rest[i].isdigit():
+            credit, safe, i = _fielding_credit(rest, i)
+            if i < len(rest) and rest[i] == "(":
+                base_char = rest[i+1]
+                base = 0 if base_char == "B" else int(base_char)
+                i = i + 3
+                adv[base] = base + 1 if safe else 0
+                play[base] = credit
             else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
+                play[0] = credit
+                adv[0] = 1 if safe else 0
+                break
+    elif token in ["S", "D", "T", "H", "HR", "DGR"]:   ## base hits
+        kind = token
+    elif token in ["E", "FC", "HP", "C", "I", "IW", "W"]:
+        kind = token
+        adv[0] = 1
+    elif token == "K":
+        kind = "K"
+        if len(rest) > 0 and rest[0].isdigit():
+            credit, safe, j = _fielding_credit(rest, 0)
+            adv[0] = 1 if safe else 0
+            play[0] = credit
+            rest = rest[j:]
+        else:
+            play[0] = "2"
+    elif token in ["SB", "CS", "PO", "POCS", "POSB"]:
+        kind = token
+        _runner_event(token + rest, adv, play)
+    else:                                              ## WP, PB, BK, DI, OA, FLE, ...
+        kind = token
+    if kind in ["K", "W", "IW", "I", "HP"] and "+" in rest:
+        extra = rest[rest.index("+")+1:]
+        _runner_event(extra.replace("SBH", "SB4").replace("CSH", "CS4"), adv, play)
+    ## the advances, e.g. 3-H(NR);2X3(65);B-1
+    if advances != "":
+        for a in _split_outside_parens(advances, ";"):
+            m = re.match(r"([B123])([-X])([123H])", a)
+            if m is None:
+                continue
+            base_from = 0 if m.group(1) == "B" else int(m.group(1))
+            safe = (m.group(2) == "-")
+            base_to = 4 if m.group(3) == "H" else int(m.group(3))
+            groups, tail = _paren_groups(a[m.end():])
+            if safe:
+                adv[base_from] = base_to
             else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
-            else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("1-H" in part3[1]) and ("B-2" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
-            else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and (("1-3" in part3[1]) or ("2-3" in part3[1])) and ("B-1" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and (("1-3" in part3[1]) or ("2-3" in part3[1])) and ("B-2" in part3[2]) and not("EV" in part1):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", v)
-            return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("2-3" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-H" in part3[1]) and ("B-2" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-H" in part3[2]) and ("B-2" in part3[3]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+3
-        else:
-            hs = hs+3
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("B-1" in part3[1]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        #runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("B-2" in part3[1]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #outs = outs + 1
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("1-H" in part3[1]) and ("BX2(" in part3[2]) and not("E" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2XH" in part3[1])  and not("E" in part3[1]) and ("1-2" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("BX2(" in part3[2]) and not("E" in part3[2]) and not("EV" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("B-1" in part3[2]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1 or (len(part2)>0 and "E" in part2[0])) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-1" in part3[2]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-1" in part3[3]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        #runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("E" in part1) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-2" in part3[3]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
+                adv[base_from] = 0
+            for g in groups:
+                if len(g) > 0 and (g[0].isdigit() or g[0] == "E"):
+                    credit, has_error, j = _fielding_credit(g, 0)
+                    if has_error and not safe:
+                        safe = True                   ## an error cancels the out
+                        adv[base_from] = base_to
+                    elif base_from == 0 and kind == "K" and not has_error:
+                        adv[0] = 0
+                    if g[0] != "E":
+                        play[base_from] = credit
+                elif g in ["UR", "TUR"]:
+                    adv[base_from] = 4 if base_to == 4 else adv[base_from]
+                    if base_to == 4:
+                        safe = True
+                safe = (adv[base_from] != 0)
+    ## defaults and clean-up, as in Chadwick's cw_parse_sanity_check
+    hit_bases = {"S": 1, "D": 2, "DGR": 2, "T": 3, "H": 4, "HR": 4}
+    if kind in hit_bases and adv[0] == 0 and play[0] == "":
+        adv[0] = hit_bases[kind]
+    if kind == "K" and play[0] == "2" and adv[0] > 0:
+        play[0] = ""                                   ## e.g. K+WP.B-1: batter reached
+    out = [play[b] != "" and not("E" in play[b]) for b in range(4)]
+    for b in range(4):
+        if out[b]:
+            adv[b] = 0
+    return adv, out
 
+def apply_retrosheet_event(bases, event_text):
+    """
+    Applies a Retrosheet event to the base runners.
 
+    Input: bases = (r1, r2, r3), each 0 or 1, and the event text.
+    Returns (new_bases, outs_on_play, runs_on_play).
+
+    EXAMPLES:
+        sage: apply_retrosheet_event((0,1,0), "DI.2-3")
+         ((0, 0, 1), 0, 0)
+        sage: apply_retrosheet_event((1,0,0), "S9/L9.1-3;BX2(954)")
+         ((0, 0, 1), 1, 0)
+        sage: apply_retrosheet_event((1,0,1), "HR/F78.3-H;1-H")
+         ((0, 0, 0), 0, 3)
+
+    Runners that the event doesn't mention stay where they are (Retrosheet
+    files list every runner who moves):
+
+        sage: apply_retrosheet_event((1,0,1), "HR/F78")
+         ((1, 0, 1), 0, 1)
+
+    """
+    adv, out = parse_retrosheet_event(event_text)
+    occupied = [1] + list(bases)
+    new = [0, 0, 0, 0]
+    runs = 0
+    outs = sum(1 for b in range(4) if out[b])
+    for b in [3, 2, 1, 0]:
+        if adv[b] >= 4 and not out[b]:
+            runs = runs + 1
+    for b in [3, 2, 1, 0]:
+        if not occupied[b] or out[b] or adv[b] >= 4:
+            continue
+        if adv[b] == 0:
+            if b > 0:
+                new[b] = 1                             ## runner stays put
+        else:
+            new[adv[b]] = 1
+    return (new[1], new[2], new[3]), outs, runs
 
 def convert_to_state(current_game_state, play_record, season = 2023, verbose=False):
     """
-    *********** programming in progress **********
-
-    This function takes a play record, from the year season, and current 
-    game state and returns the modified game state.
-
-    The parameter season is *only* used to determine if the player
-    on 2nd base is added in the case of tied extra innings. This started
-    in the shortened 2020 season.
+    This function takes a play record (or a radj record), from the year season,
+    and the current game state, and returns the modified game state.
 
     A "game state" is a 8-tuple (s0,s1,s2,s3,j,vs,hs,team_at_bat), where
     * s0 denotes the number of outs (represented as one of the integers 0,1,2)
@@ -3759,9 +947,14 @@ def convert_to_state(current_game_state, play_record, season = 2023, verbose=Fal
     * j is the inning number,
     * vs is the current score of the visiting team,
     * hs is the current score of the home team,
-    * team_at_bat = 0 if the visiting team is at bat, and = 1 if it's the home team. 
-    
+    * team_at_bat = 0 if the visiting team is at bat, and = 1 if it's the home team.
 
+    When the play makes the third out, the state returned is the state at the
+    start of the next half-inning (see reset_state). A runner placed on base at
+    the start of an extra inning (from 2020 on) is recorded in Retrosheet files
+    by a radj record, e.g. "radj,haysa001,2", which this function also accepts.
+
+    The parameter season is kept for compatibility; it is no longer needed.
 
     EXAMPLE:
         sage: current_game_state = (0,1,0,0,1,0,0,0)
@@ -3771,8 +964,8 @@ def convert_to_state(current_game_state, play_record, season = 2023, verbose=Fal
         sage: play_record = "play,3,1,duckd001,21,BCBX,S4/G4.1-H"
         sage: current_game_state = (0,1,0,0,1,0,0,1)
         sage: convert_to_state(current_game_state, play_record)
-         (0, 1, 0, 0, 1, 0, 0, 1)
-        sage: play_record = "play,3,0,duckd001,21,BCBX,S4/G4.3-H.2-3.1-2"
+         (0, 1, 0, 0, 1, 0, 1, 1)
+        sage: play_record = "play,3,0,duckd001,21,BCBX,S4/G4.3-H;2-3;1-2"
         sage: current_game_state = (0,1,1,1,1,0,0,0)
         sage: convert_to_state(current_game_state, play_record)
          (0, 1, 1, 1, 1, 1, 0, 0)
@@ -3780,7 +973,7 @@ def convert_to_state(current_game_state, play_record, season = 2023, verbose=Fal
         sage: current_game_state = (0,0,0,1,1,0,0,0)
         sage: convert_to_state(current_game_state, play_record)
          (0, 0, 1, 0, 1, 1, 0, 0)
-        sage: play_record = "play,3,0,lemad001,21,BCBX,T9/L9D"
+        sage: play_record = "play,3,0,lemad001,21,BCBX,T9/L9D.2-H;1-H"
         sage: current_game_state = (0,1,1,0,1,0,0,0)
         sage: convert_to_state(current_game_state, play_record)
          (0, 0, 0, 1, 1, 2, 0, 0)
@@ -3807,2491 +1000,103 @@ def convert_to_state(current_game_state, play_record, season = 2023, verbose=Fal
         sage: play_record = "play,2,1,fraza001,01,CX,S9/G34.2-H;1-3"
         sage: cgs = convert_to_state(cgs, play_record); cgs
          (1, 1, 0, 1, 2, 0, 1, 1)
-        sage: play_record = "play,9,0,volpa001,00,.,NP"
+        sage: play_record = "play,9,0,volpa001,00,.,NP"    # No Play: the state doesn't change
         sage: cgs = convert_to_state(cgs, play_record); cgs
-         No Play
-         (1, 1, 1, 0, 2, 0, 1, 1)
+         (1, 1, 0, 1, 2, 0, 1, 1)
         sage: cgs = (1, 1, 0, 0, 6, 0, 0, 0)
         sage: pr = "play,3,0,rizza001,32,BBCC1B.>S,K+CS2(26)/DP"
         sage: cgs = convert_to_state(cgs, pr); cgs
          (0, 0, 0, 0, 6, 0, 0, 1)
+        sage: cgs = convert_to_state(cgs, "radj,haysa001,2"); cgs
+         (0, 0, 1, 0, 6, 0, 0, 1)
 
-    *********** programming in progress **********
-    ############################################################################################
-    ####### don't forget to check if "X" in spl_rec[5] (else batter is still at bat!!) #########
-    ############################################################################################
-    """         ## if No Play then ignore this play
-    ZZ8 = ZZ^8
-    if current_game_state==None:
+    """
+    if current_game_state is None:
         print(current_game_state, play_record, "\n Please enter a non-trivial game state.")
         return (0,0,0,0,0,0,0,0)
-    gm_st = current_game_state
+    gm_st = tuple(current_game_state)
     play_record = play_record.rstrip()
-    #print(gm_st, type(gm_st))
-    v = ZZ8(gm_st)
     spl_rec = play_record.split(",")
-    if verbose:
+    if verbose and spl_rec[0] == "play":
         print("Batter is: ", retrosheet_playerID(player_id = spl_rec[3]))
-    #print(gm_st, spl_rec[6])
     if not(spl_rec[0]=="play") and not(spl_rec[0]=="radj"):
         print("This is only for play records. Try again with a retrosheet play record.")
         return gm_st
-    if (gm_st[0]>0) and (not(spl_rec[2]==str(gm_st[7]))) and not(spl_rec[0]=="radj"):
+    (outs, r1, r2, r3, inning, vs, hs, team_at_bat) = gm_st
+    if spl_rec[0]=="play" and spl_rec[-1] == "NP":    ## No Play: the state doesn't change
+        if verbose:
+            print("No Play")
+        return gm_st
+    if spl_rec[0]=="radj":                       ## runner placed on base, e.g. radj,haysa001,2
+        base = int(spl_rec[2])
+        bases = [r1, r2, r3]
+        bases[base-1] = 1
+        return (outs, bases[0], bases[1], bases[2], inning, vs, hs, team_at_bat)
+    if (gm_st[0]>0) and (not(spl_rec[2]==str(gm_st[7]))):
         print(spl_rec, gm_st)
         print("The at-bat records between the state and the play record are inconsistent. Try again.")
         return gm_st
-    outs = gm_st[0]
-    runner_on_1st = gm_st[1]
-    runner_on_2nd = gm_st[2]
-    runner_on_3rd = gm_st[3]
-    inning = gm_st[4]
-    vs = gm_st[5]
-    hs = gm_st[6]
-    team_at_bat = gm_st[7]
-    if spl_rec[0]=="radj":
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
     field6 = spl_rec[-1]
-    if field6 == "NP":            ## if No Play then ignore this play
-        if verbose:               ## "NP" state is not ignored in the listing ...
-            print("No Play") 
-        return gm_st
-    if field6 == "NP":            ## if No Play then ignore this play
-        if verbose:               ## "NP" state is not ignored in the listing ...
-            print("No Play") 
-        return gm_st
-    parts = separate_field_into_parts(field6)
-    part1 = parts[0]
-    part2 = parts[1]
-    part3 = parts[2]
-    #print(parts, 1)
-    ####### define sum_part3
-    if len(part3)>0 and len(part3[0])>0:
-        #print(parts)
-        sum_part3 = ''.join(part3)
-    elif len(part3)==2 and (len(part3[0])==0):   ## part3[0] has form [ [], "xyz"]
-        sum_part3 = part3[1] 
+    (b1, b2, b3), outs_on_play, runs = apply_retrosheet_event((r1, r2, r3), field6)
+    outs = outs + outs_on_play
+    if team_at_bat == 0:
+        vs = vs + runs
     else:
-        sum_part3 = part3
-    ### test for "OA" (Other Advance - base runner advance
-    ###                not otherwise covered by a code)
-    #if part1=="OA":
-    #    print(parts)
-    if (part1=="OA") and (len(part3)==1) and ("X" in part3[0]):
-    #   print(parts, "2")
-        outs = outs + 1
-        sum_part3 = part3[0]
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        if base == "1":
-            runner_on_1st = 0
-        if base == "2":
-            runner_on_2nd = 0
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==1) and ("3-H" in part3[0]):
-    #   print(parts, "2")
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        #runner_on_1st = 0
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==1) and ("2-3" in part3[0]):
-    #   print(parts, "2")
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==1) and ("1-2" in part3[0]):
-        #print(parts, "2")
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-    #   print(parts, "2")
-        #outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==2) and ("3XH" in part3[0]) and not("E" in part3[0]) and ("2-3" in part3[1]):
-    #   print(parts, "2")
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==2) and ("2X3" in part3[0]) and ("E" in part3[0]) and not(is_p_num_p_in_string(part3[0])) and ("1-2" in part3[1]):
-    #   print(parts, "2")
-        #outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==2) and ("2-3" in part3[0]) and ("1X2" in part3[1]):
-    #   print(parts, "2")
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="OA") and (len(part3)==2) and ("X" in part3[0]) and ("1-2" in part3[1]):
-    #   print(parts, "2")
-        outs = outs + 1
-        sum_part3 = part3[0]
-        i0 = sum_part3.index("X")
-        base = sum_part3[i0-1]
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        if base == "3":
-            runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="W+OA") and (len(part3)==1) and ("3XH" in part3[0]):
-    #   print(parts, "2")
-        outs = outs + 1
-        runner_on_1st = 1
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ### test for "C/E" (error on catcher)
-    if part1[0]=="C" and (len(part3)==2) and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-    #   print(parts, "2")
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ### test for "DI" (defensive indifference)
-    #if part1=="DI":
-    #    print(parts)
-    if part1=="DI" and (len(part3)==1) and ("1-2" in part3[0]):
-    #   print(parts, "2")
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if part1=="DI" and (len(part3)==1) and ("2-3" in part3[0]):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-    #print(spl_rec[3], parts, field6, len(field6))
-    ### test for "PO" (putout, often from pitcher to 1st, catching the runner)
-    if ("PO1(E" in part1) and (len(part3)==1) and ("1-2" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 0
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO1(E" in part1) and (len(part3)==1) and ("1-3" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO1(E" in part1) and (len(part3)==1) and ("1-H" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO1(E" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and not("X" in spl_rec[5]):
-        #print(part1,part2,part3,spl_rec[5])
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO2(E" in part1) and (len(part3)==1) and ("2-H" in part3[0]):
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO2(E" in part1) and (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO3(E" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO3(E" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+PO1" in part1) and (not("E" in part1)) and (len(part2)==1) and ("DP" in part2[0]):
-        runner_on_1st = 0
-        outs = outs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #if ("K+POCS2" in part1) and (not("E" in part1)) and ("DP" in part2):
-    if ("K+POCS2" in part1) and (not("E" in part1)) and (len(part2)==1) and ("DP" in part2[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        outs = outs + 2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PO" in part1) and (not("E" in part1)):
-    #   print(parts, "2")
-        if "PO1" in part1:
-            runner_on_1st = 0
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        elif "PO2" in part1:
-            runner_on_2nd = 0
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        elif "PO3" in part1:
-            runner_on_3rd = 0
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    #print(parts,part2=="DP",outs)
-    ####         test if it is "W+SB"
-    if ("W+SB2" in field6) and not("E" in field6):  ## false positive if MREV
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("W+SB3" in field6) and not("E" in field6):  ## false positive if MREV
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("W+SB3" in field6) and not("MREV" in field6) and (len(part3)==1) and ("2-H" in part3[0]):  ## false positive if MREV
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #### very special cases, including "PB"
-    if ("K+WP" in field6) and (len(part3)==1) and ("B-1" in part3[0]):
-        runner_on_1st = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6 or "K+PB" in field6) and (len(part3)==1) and ("2-3" in part3[0]):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6 or "K+PB" in field6) and (len(part3)==1) and ("1-2" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6 or "K+PB" in field6) and (len(part3)==1) and ("B-2" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("B-1" in part3[1]):
-        runner_on_1st = 1
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        #outs = outs+1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("PB" == part1) and (len(part3)==1) and ("1-3" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs+1
-        #if team_at_bat == 0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+PB" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs+1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+PB" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        outs = outs+1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6) and (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-1" in part3[1]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+WP" in field6 or "K+PB" in field6) and (len(part3)==4) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]) and ("B-1" in part3[3]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        #outs = outs+1
-        if team_at_bat == 0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##         test if it is "CS"
-    ######  BUG??  ("E" in field6) gives false positive if MREV or UREV
-    ######      FIX?   replace field6 -> part1   FIX???
-    if ("CSH" in field6) and not("E" in part1) and (len(part3)==1) and ("1X3" in part3[0]):
-        runner_on_1st = 0
-        runner_on_3rd = 0
-        outs = outs + 2    ## this is a "DP"
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+CSH" in field6) and not("E" in part1):
-        runner_on_3rd = 0
-        outs = outs + 2    ## this is a "DP"
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CSH" in field6):
-        runner_on_3rd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+CS3" in field6) and not("E" in part1):
-        runner_on_2nd = 0
-        outs = outs + 2    ## this is a "DP"
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+CS2" in part1) and not("E" in part1) and (len(part3) == 1) and ("3-H" in part3[0]):
-        runner_on_1st = 0
-        runner_on_1st = 0
-        runner_on_1st = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        outs = outs + 2      ## this is a "DP"
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+CS2" in field6) and not("E" in part1):
-        runner_on_1st = 0
-        outs = outs + 2      ## this is a "DP"
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS2" in field6) and ("MREV" in field6):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS2" in part1) and not("E" in part1) and (len(part3) == 1) and ("2-3" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS2" in field6) and not("E" in part1):
-        runner_on_1st = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("1  ", ("CS2" in field6), ("E" in part1))
-    if ("CS2" in field6) and ("E" in part1):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+CS3" in part1) and ("E" in part1):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1    
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS3" in part1) and ("E" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        #outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS3" in field6) and not("E" in part1):
-        runner_on_2nd = 0
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("CS3" in field6) and ("E" in part1):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ######### test SB2, SB3
-    ##         test if it is "SB"
-    #print("SB2 test", "SB2" in part1, len(part3)==2, "3-H" in part3[0])
-    if (part1 == "K+SB3") and (len(part2)==1) and (len(part2[0])==0) and (len(part3)==1) and ("2-H" in part3[0]):
-        outs = outs + 1
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("K+SB3;SB2.2-H(E2/TH)(NR)", (part1 == "K+SB3"), (len(part2)==1), ("SB2" in part2[0]), (len(part3)==1), ("2-H" in part3[0]))
-    if (part1 == "K+SB3") and (len(part2)==1) and ("SB2" in part2[0]) and (len(part3)==1) and ("2-H" in part3[0]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SB3" in part1) and (len(part3)==1) and ("2-H" in part3[0]): ## example: wild-pitch + steal-3rd = run
-        #outs = outs + 1
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SB3" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("1-2" in part3[1]):
-        #outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB2;SBH") and (len(part2)==0) and (len(part3)==0):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB2") and (len(part2)==0) and (len(part3)==0):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB3") and (len(part2)==0) and (len(part3)==0):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #if team_at_bat==0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB2") and (len(part3)==1) and ("1-3" in part3[0]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB2") and (len(part3)==2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        outs = outs + 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SB3" in part1) and (len(part2)>0) and ("SB2" in part2[0]) and (len(part3)==1) and ("2-H" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SB2" in field6) and ("E" in field6):
-        if ("SBH" in field6) and (len(part3)==1) and ("1-3" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==1) and ("1-3" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==1) and ("1-H" in part3[0]) and not("X" in spl_rec[5]):
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==1) and ("3-H" in part3[0]) and not("X" in spl_rec[5]):
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==2) and ("3-H" in part3[0]) and ("1-H" in part3[1]):
-            if team_at_bat==0:
-                vs = vs+2
-            else:
-                hs = hs+2
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    if ("SB3" in field6) and ("E" in field6):
-        if (len(part3)==1) and ("2-H" in part3[0]):
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==1) and ("1-2" in part3[0]): ## so "E" applies to base advance 1-2, not score 2-H
-            #if team_at_bat==0:
-            #    vs = vs+1
-            #else:
-            #    hs = hs+1
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==2) and ("2-H" in part3[0]) and ("1-H" in part3[1]):
-            if team_at_bat==0:
-                vs = vs+2
-            else:
-                hs = hs+2
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-            if team_at_bat==0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    if (field6 in ["SB2","SB2\n"]) and not("E" in field6):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ### test for double stolen bases
-    ## print(field6, "DP" in part2, v, (len(part3)==1) and ("1X2" in part3[0]))
-    if ("K+SB3;SB2" in field6) and not("E" in field6) and (len(part3)==0):
-        #print(field6, (len(part3)==0), v)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SB3;SB2" in field6) and not("E" in field6) and (len(part3)==0):
-        #print(field6, (len(part3)==0), v)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)==0 or (len(part3)==1 and len(part3[0])==0)):
-        outs = outs+1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and ("DP" in part2) and (len(part3)==1) and ("1X1" in part3[0]):
-        outs = outs+2
-        runner_on_1st = 0
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and ("DP" in part2 or "NDP" in part2) and (len(part3)==1) and ("1X2" in part3[0]):
-        outs = outs+2
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        #runner_on_3rd = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)>0) and ("B-1" in part3[0]):
-        runner_on_1st = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)==1) and ("1-2" in part3[0]):
-        #print(part1, "2-3")
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        #runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1) and (len(part3)==1) and ("2-3" in part3[0]):
-        #print(part1, "2-3")
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K23" == part1) and (len(part3)==1) and ("2-3" in part3[0]):
-        #print(part1, "2-3")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)==1) and ("BX1" in part3[0]) and ("E" in part3[0]) and not(is_p_num_p_in_string(part3[0])):
-        #outs = outs+1
-        runner_on_1st = 1
-        #runner_on_2nd = 0
-        #runner_on_3rd = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)==2) and ("2-3" in part3[0]) and ("BX1" in part3[1]) and not("E" in part3[1]):
-        outs = outs+1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)==2) and ("2X3" in part3[0]) and not("E" in part3[0]) and ("1-2" in part3[1]):
-        outs = outs+2
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print("E-2x3+E",("K" == part1[0]), (len(part3)==2), ("2X3" in part3[0]), ("E" in part3[0]), ("1-2" in part3[1]))
-    if ("K" == part1[0]) and (len(part3)==2) and ("2X3" in part3[0]) and ("E" in part3[0]) and ("1-2" in part3[1]):
-        outs = outs+1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and ("FO" in part2) and (len(part3)==4) and ("3XH" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]) and ("B-1" in part3[3]):
-        outs = outs+1
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K" == part1[0]) and (len(part3)>0) and ("BX1" in part3[0]):
-        outs = outs+1
-        #print(part1, outs)
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if field6 == "K+SB2":
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1 == "K+SB2") and (len(part3)==1) and ("1-3" in part3[0]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (field6 in ["SB3","SB3\n"]) and not("E" in field6):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+SB3" in part1) and (len(part2)>0) and ("SB2" in part2[0]) and (len(part3)==1) and ("2-H" in part3[0]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+SB3" in part1) and (len(part2)>0) and ("SB2" in part2[0]):
-        outs = outs + 1
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+SB3" in field6):
-        outs = outs + 1
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("K+SBH" in part1) and (len(part2)>0) and ("SB2" in part2[0]) and (len(part3)>0) and ("3-H" in part3[0]):
-        outs = outs + 1
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("SBH" in field6):
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if field6 == "K+SBH":
-        outs = outs + 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##################################
-    ### "HR", "WP", "BK" cases
-    #print(parts)
-    if ("HR" in part1):
-        #print(parts, "0")
-        if team_at_bat==0:
-            vs = vs + runner_on_1st + runner_on_2nd + runner_on_3rd + 1
-        else:
-            hs = hs + runner_on_1st + runner_on_2nd + runner_on_3rd + 1
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="BK") and (len(part3) == 1) and ("1-2" in part3[0]):
-        #print(parts, "1-2")
-        if (runner_on_1st == 1) and (runner_on_2nd == 0) and (runner_on_3rd == 0): 
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-        #if (runner_on_1st == 1) and (runner_on_2nd == 1) and (runner_on_3rd == 0): 
-        #    runner_on_1st = 0
-        #    runner_on_2nd = 1
-        #    runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="BK") and len(part3) == 1 and ("2-3" in part3[0]):
-        runner_on_3rd = 1
-        runner_on_2nd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("BK" in part1) and (len(part3) == 1) and ("3-H" in part3[0]):
-        #runner_on_1st = 1
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("BK" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("BK" in part1) and (len(part3) == 2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        #if team_at_bat == 0:
-        #    vs = vs+1
-        #else:
-        #    hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("BK" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("BK" in part1) and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("W+WP" in part1) and (len(part3) == 1) and (part3[0]=="2-3"):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("W+WP" in part1) and (len(part3) == 1) and (part3[0]=="1-2"):
-        runner_on_1st = 1
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("W+WP" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 1) and (part3[0]=="1-2"):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 1) and ("1-3" in part3[0]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 1) and ("2-3" in part3[0]):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 1) and ("3-H" in part3[0]):
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        runner_on_3rd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 1) and ("2XH" in part3[0]):
-        outs = outs + 1
-        runner_on_2nd = 0
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-H" in part3[1]):
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs+2
-        else:
-            hs = hs+2
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-        #print(parts)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-        #print(parts)
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("WP" in part1) and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-        #print(parts)
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat == 0:
-            vs = vs+1
-        else:
-            hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 1) and (part3[0]=="1-2"):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 1) and (part3[0]=="2-3"):
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 2) and (part3[0]=="2-3") and (part3[1]=="1-2"):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 1) and ("3-H" in part3[0]):
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-        #runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 0
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (part1=="PB") and (len(part3) == 3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-        runner_on_1st = 0
-        runner_on_2nd = 1
-        runner_on_3rd = 1
-        if team_at_bat==0:
-            vs = vs + 1
-        else:
-            hs = hs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##################################
-    ### "W" cases
-    if (("W" in part1 and not("WP" in part1)) or ("IW" in part1) or ("HP" in part1)) and (len(part3)==3):
-        if ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-2" in part3[2]):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            if team_at_bat == 0:
-                vs = vs+2
-            else:
-                hs = hs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    if (("W" in part1 and not("WP" in part1)) or ("IW" in part1) or ("HP" in part1)) and (len(part3)==2):
-        if ("2-3" in part3[0]) and ("1-2" in part3[1]):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("3-H" in part3[0]) and ("2-H" in part3[1]):  #### add more cases
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            if team_at_bat == 0:
-                vs = vs+2
-            else:
-                hs = hs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("3-H" in part3[0]) and ("1-3" in part3[1]): 
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("3-H" in part3[0]) and ("1-2" in part3[1]): 
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("2-H" in part3[0]) and ("1-3" in part3[1]):  
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("2-H" in part3[0]) and ("1-2" in part3[1]):  
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    if (("W" in part1) or ("IW" in part1) or ("HP" in part1)) and (len(part3)==1):
-        if ("3-H" in part3[0]): 
-            runner_on_1st = 1
-            #runner_on_2nd = 0
-            runner_on_3rd = 0
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("2-3" in part3[0]):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("1-3" in part3[0]):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("1-2" in part3[0]):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("1X3" in part3[0] and not("E" in part3[0])):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_2nd = 0
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-    if (("W" in field6) or ("IW" in field6) or ("HP" in field6)) and (len(part3)==0):
-        if runner_on_1st == 0:
-            runner_on_1st = 1
-        elif runner_on_1st == 1 and runner_on_2nd == 0:
-            runner_on_2nd = 1
-        elif runner_on_1st == 1 and runner_on_2nd == 1 and runner_on_3rd == 0:
-            runner_on_3rd = 1
-        elif runner_on_1st == 1 and runner_on_2nd == 1 and runner_on_3rd == 1:
-            if team_at_bat == 0:
-                vs = vs+1
-            else:
-                hs = hs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if (("W" in field6) or ("IW" in field6) or ("HP" in field6)):
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ####         test for fielding errors, "E"
-    ############################################
-    if ("E" in part1):
-        return convert_to_state_E(current_game_state, play_record, season)
-    ############################################
-    #print(parts, part1[:2], part1[:2]=="FC")
-    ## for "FC", send to convert_to_state_FC
-    if ("FC" in part1):
-        #print(parts, part1[:2], "FC again")
-        return convert_to_state_FC(current_game_state, play_record, season)
-    ### test for runner outs "X" with batter single "S" 
-    if ("S" == part1[0]) and not("SB" in part1) and (len(part3)==1) and not("X" in sum_part3):
-        #print(parts, 2)
-        #    print(part1, part2, part3)
-        return convert_to_state_S(current_game_state, play_record, season)
-    if ("S" in part1) and not("CS" in part1):
-        #print(parts, "test")
-        #if spl_rec[3]=='matej003':
-        #    print(current_game_state, parts, ("S" == part1[0]), not("SB" in part1), len(part3), ("X" in sum_part3))
-        return convert_to_state_S(current_game_state, play_record)
-    if ("D" == part1[0]):
-        #print(parts, 3)
-        return convert_to_state_D(current_game_state, play_record, season)
-    if ("T" == part1[0]):
-        #print(parts, 4)
-        return convert_to_state_T(current_game_state, play_record, season)
-    if ("(1)" in part1) and not("FO" in part2) and (len(part3)==1) and ("3-H" in part3[0]):
-        #print("1")
-        runner_on_1st = 0
-        #runner_on_2nd = 0
-        runner_on_3rd = 0
-        outs = outs + 2
-        if team_at_bat == 1:
-            hs = hs+1
-        else:
-            vs = vs+1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    #print(("(1)" in part1), ("FO" in part2), (len(part3)==1), ("B-3" in part3[0]), ("E" in part3[0]), not("EV" in part3[0]))
-    if ("(1)" in part1) and ("FO" in part2) and (len(part3)==1) and ("B-3" in part3[0]) and ("E" in part3[0]) and not("EV" in part3[0]):
-        #print("1")
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    if ("(1)" in part1) and ("FO" in part2) and (len(part3)==2) and ("2-3" in part3[0]) and ("E" in part3[1]) and ("BX1" in part3[1]):
-        #print("1")
-        runner_on_1st = 1
-        runner_on_2nd = 0
-        runner_on_3rd = 1
-        outs = outs + 1
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    ##########################################################################################
-    ######### only completed if there is no DP
-    ###########################################                          WIP
-    if (part1[0] in ["1","2","3","4","5","6","7","8","9"]): 
-        #print(parts, 2)
-        #outs = outs+1
-        if ("TP" in part2):
-            outs = outs + 3
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and (len(part3[0])==0):
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and ("2-H" in part3[0]):
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and ("1-H" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and ("B-1" in part3[0]):
-            runner_on_1st = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        ######
-        ###### putting captures first with an "X", then sorting by len(part3) as usual
-	######
-        ##print(not("(" in part1), len(part3)==2, "3-H" in part3[0], "1-H" in part3[1])
-        if not("(" in part1) and (len(part3)==1) and ("1X" in part3[0]) and not("E" in part3[0]):
-            runner_on_1st = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        elif not("(" in part1) and (len(part3)==1) and ("1X2" in part3[0]) and ("E" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        elif not("(" in part1) and (len(part3)==1) and ("1X3" in part3[0]) and ("E" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and ("2X" in part3[0]):
-            runner_on_2nd = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==1) and ("3X" in part3[0]):
-            runner_on_3rd = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("2X2" in part3[0]) and ("1X1" in part3[1]):
-            #print("TP")
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            #runner_on_3rd = 0
-            outs = outs + 3
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1X" in part3[1]):
-            runner_on_1st = 0
-            runner_on_3rd = 0
-            outs = outs + 2
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("2X2" in part3[1]):
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            outs = outs + 2
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-H" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
-            else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-3" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==2) and ("2-H" in part3[0]) and ("1-3" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("2-3" in part3[0]) and ("1X" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("3X" in part3[0]) and ("2-3" in part3[1]):
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("3XH" in part3[0]) and ("1-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("2X3" in part3[0]) and ("1-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("1-2" in part3[0]) and ("3X" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            outs = outs + 2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and len(part3)==2 and ("2-3" in part3[0]) and ("B-1" in part3[1]):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("E" in part1) and not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-1" in part3[1]):
-            runner_on_1st = 1
-            #runner_on_2nd = 0
-            runner_on_3rd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 0
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and (len(part3)==1) and ("B-2" in part3[0]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            #outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and not("EV" in part1) and not("(" in part1) and (len(part3)==2) and ("1-3" in part3[0]) and ("B-2" in part3[1]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            #outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-            runner_on_1st = 1
-            runner_on_2nd = 1
-            #runner_on_3rd = 1
-            #outs = outs + 1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("2-H" in part3[1]):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
-            else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and not("(" in part1) and (len(part3)==2) and ("2-H" in part3[0]) and ("B-1" in part3[1]):
-            runner_on_1st = 1
-            runner_on_2nd = 0
-            runner_on_3rd = 0
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("1-3" in part3[2]):
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+2
-            else:
-                vs = vs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("E" in part1) and not("(" in part1) and (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-2" in part3[2]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            #outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==3) and ("3XH" in part3[0]) and ("E" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", x)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", x)
-            return reset_state(v, season)
-        if  not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and not("B-1" in part3):
-            runner_on_2nd = 0
-            outs = outs + 1
-            runner_on_3rd = 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if  not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and not("B-1" in part3):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            outs = outs + 1
-            runner_on_3rd = 0
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==2) and ("3-H" in part3[0]) and ("2X3" in part3[1]):
-            runner_on_2nd = 0
-            outs = outs + 2
-            runner_on_3rd = 0
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            #print("3-H", x)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1-2" in part3[2]):
-            #print(parts, 1)
-            runner_on_1st = 0
-            runner_on_2nd = 1
-            runner_on_3rd = 1
-            outs = outs + 1
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if not("(" in part1) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("1X" in part3[2]):
-            #print(parts, 1)
-            runner_on_1st = 0
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-            outs = outs + 2
-            if team_at_bat == 1:
-                hs = hs+1
-            else:
-                vs = vs+1
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        ###############
-        # add if-then on if "(" in part1 then: next character is the base with a force out.
-        ###############
-        if len(part3)>0 and len(part3[0])>0:
-            sum_part3 = ''.join(part3)
-        elif (len(part3)==2) and (len(part3[0])==0):   ## part3 has form [ [], "xyz"]
-            sum_part3 = part3[1] 
-        else:
-            sum_part3 = part3 
-        #print(parts, "GDP",(len(part2)>0), ("DP" in part2[0]), (len(part3)==2), (part3[0]==[]), ("(1)" in part1)) 
-        if (len(part2)>0) and ("DP" in part2[0]) and (len(part3)==2) and (part3[0]==[]) and ("(1)" in part1):
-            outs = outs+2
-            runner_on_1st = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part2)>0) and ("(3)" in part1) and ("DP" in part2[0]) and (len(part3)==2) and (part3[0]=="2-2") and (part3[1]=="1-1"):
-            outs = outs+2
-            runner_on_3rd = 0
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if (len(part3)==3) and ("3-H" in part3[0]) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-                #print(parts, 1)
-                runner_on_1st = 1
-                runner_on_2nd = 0
-                runner_on_3rd = 1
-                outs = outs + 1
-                if team_at_bat == 1:
-                    hs = hs+1
-                else:
-                    vs = vs+1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-        if (len(part3)==3) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-                #print(parts, 1)
-                runner_on_1st = 1
-                runner_on_2nd = 1
-                runner_on_3rd = 0
-                outs = outs + 1
-                if team_at_bat == 1:
-                    hs = hs+1
-                else:
-                    vs = vs+1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-        if (len(part3)==3) and ("2-H" in part3[0]) and ("1-3" in part3[1]) and ("B-1" in part3[2]):
-                #print(parts, 1)
-                runner_on_1st = 1
-                runner_on_2nd = 0
-                runner_on_3rd = 1
-                outs = outs + 1
-                if team_at_bat == 1:
-                    hs = hs+1
-                else:
-                    vs = vs+1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-        if (len(part3)==3) and ("2-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-                #print(parts, 1)
-                runner_on_1st = 1
-                runner_on_2nd = 1
-                runner_on_3rd = 0
-                outs = outs + 1
-                if team_at_bat == 1:
-                    hs = hs+1
-                else:
-                    vs = vs+1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-        if "(" in part1:
-            indxs = []
-            bases_out = []
-            for i in range(len(part1)):
-                if part1[i]=="(":
-                    indxs = indxs + [i]
-                    bases_out = bases_out + [part1[i+1]]
-                    outs = outs + 1
-            #indx = part1.index("(")
-            #print("5 FO",indxs, part1, outs, bases_out,bases_out == ["1","2"])
-            if ("(1)" in part1) and ("2" in part1) and ("GTP" in part2) and (len(part3)==1) and (len(part3[0])==0):
-                    outs = outs + 2
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-            if len(bases_out)==2:
-                if (bases_out == ["1","2"]) and len(part3)==0:
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (bases_out == ["1","2"]) and ("GTP" in part2) and (len(part3)==1) and (len(part3[0])==0):
-                    outs = outs + 1
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (bases_out == ["1","2"]) and (len(part3)==1) and ("B-1" in part3[0]):
-                    #outs = outs + 1
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (bases_out == ["1","3"]) and len(part3)==0:
-                    runner_on_1st = 0
-                    runner_on_3rd = 0
-                if (bases_out == ["2","3"]) and len(part3)==0:
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (bases_out == ["2","3"]) and len(part3)==2 and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)    
-            if len(bases_out)==1:
-                #print("1", bases_out)
-                base_out = bases_out[0]
-                #print("5 FO2",indxs, part1, outs, bases_out, base_out, ("FO" in part2), (len(part3)==2), ("1-H" in part3[0]), ("B-2" in part3[1]))
-            if base_out=="1":
-                #print("1", part3,len(part3)==2,"3X" in part3[0],"2-3" in part3[1])
-                if (len(part3)==2) and ("M" in field6) and (len(part3[0])==0):
-                    #print("2")
-                    runner_on_1st = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)>0) and (len(part3[0])==0):
-                    #print("2")
-                    #runner_on_1st = 0
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("2-3" in part3[0]):
-                    #print("2")
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("B-2" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("BX1" in part3[0] and "E" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 1
-                    #runner_on_2nd = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("BX2" in part3[0] and "E" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("3-H" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 1
-                    #runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part2)>1 and "G" in part2[1]) and (len(part3)==1) and ("2-H" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("3-H" in part3[0]) and ("2-H" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+2
-                    else:
-                        vs = vs+2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("3-H" in part3[0]) and ("B-2" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("2-H" in part3[0]) and ("BX2" in part3[1]) and ("E" in part3[1]):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 2
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                #print("FO1with2-H", "FO" in part2, len(part3)==2, "2-H" in part3[0], "BX1" in part3[1], "E" in part3[1])
-                if ("FO" in part2) and (len(part3)==2) and ("2-H" in part3[0]) and ("BX1" in part3[1]) and ("E" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("2XH" in part3[0]) and ("E" in part3[0]) and ("B-1" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("2-H" in part3[0]) and ("BX2" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-2" in part3[2]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+2
-                    else:
-                        vs = vs+2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and ("DP" in part2) and len(part3)==2 and ("2XH" in part3[0]) and not("E" in part3[0]) and ("B-1" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    outs = outs + 2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)>0) and (len(part3[0])==0):
-                    #print("2")
-                    runner_on_1st = 0
-                    outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==1) and ("2-3" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==1) and ("3-H" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 0
-                    #runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("3-H" in part3[0]) and ("2-3" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and not("E" in part3[0]) and ("2-3" in part3[0]) and ("B-1" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    #print("2", outs)
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("E" in part3[0]) and ("2-H" in part3[0]) and ("B-1" in part3[1]):
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    #print("2", outs)
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 1
-                    outs = outs + 2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                #print(1)
-                if not("B-1" in sum_part3) and not("B-2" in sum_part3):
-                    #print(2)
-                    outs = outs + 1
-                    runner_on_1st = 0
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    #print(2,x)
-                    return reset_state(v, season)
-                else:
-                    #print(part3, "B-2" in part3)
-                    runner_on_1st = 0
-                    if (len(part3)==1) and ("B-1" in part3[0]):
-                        #outs = outs + 1
-                        runner_on_1st = 1
-                        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                        return reset_state(v, season)
-                    if (len(part3)==1) and ("B-2" in part3[0]):
-                        #outs = outs + 1
-                        runner_on_2nd = 1
-                        #print(4)
-                        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                        return reset_state(v, season)
-                    if (len(part3)==2) and ("3X" in part3[0]) and ("B-1" in part3[1]):
-                        #print(1,parts)
-                        runner_on_1st = 1
-                        runner_on_3rd = 0
-                        outs = outs+1
-                        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                        return reset_state(v, season)
-                    if (len(part3)==2) and ("2-H" in part3[0]) and ("B-2" in part3[1]):
-                        #print(parts, 1)
-                        runner_on_1st = 0
-                        runner_on_2nd = 1
-                        runner_on_3rd = 0
-                        #outs = outs + 1
-                        if team_at_bat == 1:
-                            hs = hs+1
-                        else:
-                            vs = vs+1
-                        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                        return reset_state(v, season)
-                if (len(part3)==3) and ("3-H" in part3[0]) and ("2-H" in part3[1]) and ("B-1" in part3[2]):
-                    #print(parts, 1)
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+2
-                    else:
-                        vs = vs+2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==3) and ("3-H" in part3[0]) and ("2X" in part3[1]) and ("B-1" in part3[2]):
-                    #print(parts, 1)
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 0
-                    outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("B-1" in part3[2]):
-                    #print(parts, 1)
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==1) and ("2-3" in part3[0]):
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                if (len(part3)==2) and ("3-H" in part3[0]) and ("B-1" in part3[1]):
-                    #outs = outs + 1
-                    runner_on_1st = 1
-                    runner_on_3rd = 0
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and (part3[0]==[]) and ("2-3" in part3[1]):
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                #return (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                ## test for "E"
-                if (len(part3)==1) and ("E" in part3[0]):
-                    #outs = outs + 1
-                    #print("E")
-                    runner_on_1st = 0
-                    if ("B-1" in part3[0]):
-                       runner_on_1st = 1
-                    if ("B-2" in part3[0]):
-                       #print("E2")
-                       runner_on_1st = 0
-                       runner_on_2nd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    #print(x, "3")
-                    return reset_state(v, season)
-            elif base_out=="2":
-                if (len(part3)>0) and (len(part3[0])==0):
-                    #print("2")
-                    runner_on_2nd = 0
-                    outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==1) and ("1-2" in part3[0]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("1-H" in part3[0]) and ("B-2" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("1-3" in part3[0]) and ("E" in part3[0]) and ("B-1" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    #if team_at_bat == 1:
-                    #    hs = hs+1
-                    #else:
-                    #    vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 1
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    #if team_at_bat == 1:
-                    #    hs = hs+1
-                    #else:
-                    #    vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("GDP" in part2) and (len(part3)==1) and ("1-2" in part3[0]):
-                    #print(2)
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    #runner_on_3rd = 0
-                    outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("1-2" in part3[0]) and ("B-1" in part3[1]):
-                    #print(2)
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("3-H" in part3[0]) and ("1-2" in part3[1]):
-                    #print("2")
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 1
-                    outs = outs + 2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                #print(2, "B-1" in sum_part3)
-                if not("B-1" in sum_part3) and not("B-2" in sum_part3):
-                    outs = outs + 2
-                else:
-                    outs = outs + 1
-                    if not("B-1" in part3):
-                       runner_on_1st = 1
-                    if not("B-2" in part3):
-                       runner_on_2nd = 1
-                if outs>2:
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==3) and ("3-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]):
-                    #print(parts, 1)
-                    runner_on_1st = 1
-                    runner_on_2nd = 1
-                    runner_on_3rd = 0
-                    #outs = outs + 1
-                    if team_at_bat == 1:
-                        hs = hs+1
-                    else:
-                        vs = vs+1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                runner_on_2nd = 0
-                if (len(part3)==1) and (part3[-1][:3]=="1-2"):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="1-2"):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                #return (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            elif base_out=="3":
-                #print(3)
-                if (len(part3)>0) and (len(part3[0])==0):
-                    #print("2")
-                    runner_on_3rd = 0
-                    outs = outs + 2
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==1) and (part3[-1][:3]=="1-2"):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==1) and (part3[-1][:3]=="2-3"):
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="1-2"):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if ("FO" in part2) and (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-                    #print("2")
-                    #runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 1
-                    #outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and ("2-3" in part3[0]) and ("1-2" in part3[1]):
-                    runner_on_1st = 0
-                    runner_on_2nd = 1
-                    runner_on_3rd = 1
-                    outs = outs + 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="2-3"):
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                    return reset_state(v, season)
-                #if (len(part3)==3) and ("2-H" in part3[0]) and ("1-2" in part3[1]) and ("B-1" in part3[2]): ## duplicate??
-                #    #print(parts, 1)
-                #    runner_on_1st = 1
-                #    runner_on_2nd = 1
-                #    runner_on_3rd = 0
-                #    #outs = outs + 1
-                #    if team_at_bat == 1:
-                #        hs = hs+1
-                #    else:
-                #        vs = vs+1
-                #    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                #    return reset_state(v, season)
-                #return (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        else:
-            outs = outs+1
-        ############### end      if "(" in part1
-        #########     and so test for "DP"
-        ############       check if "DP"
-        if len(part2)>0 and ("DP" in part2[0]) and (outs>0):
-            outs = outs+2
-            v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-            return reset_state(v, season)
-        if ("DP" in part2) or (len(part2)>0 and ("DP" in part2[0])):
-            if (len(part3)==1) and ("X" in part3[0]):
-                outs = outs + 1
-                sum_part3 = part3[0]
-                i0 = sum_part3.index("X")
-                base = sum_part3[i0-1]
-                if base == "1":
-                    runner_on_1st = 0
-                if base == "2":
-                    runner_on_2nd = 0
-                if base == "3":
-                    runner_on_3rd = 0
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-            if (len(part3)==2) and ("2-3" in part3[0]) and ("X" in part3[1]):
-                outs = outs + 1
-                sum_part3 = part3[1]
-                i0 = sum_part3.index("X")
-                base = sum_part3[i0-1]
-                if base == "1":
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                if base == "2":
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                if base == "3":
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-            if (len(part3)==3) and ("3-H" in part3[0]) and ("2-3" in part3[1]) and ("X" in part3[2]):
-                outs = outs + 1
-                if team_at_bat == 1:
-                    hs = hs+1
-                else:
-                    vs = vs+1
-                sum_part3 = part3[2]
-                i0 = sum_part3.index("X")
-                base = sum_part3[i0-1]
-                if base == "1":
-                    runner_on_1st = 0
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                if base == "2":
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                if base == "3":
-                    runner_on_2nd = 0
-                    runner_on_3rd = 1
-                v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-                return reset_state(v, season)
-        #############################################
-        if (len(part3)==1) and (part3[-1][:3]=="1-2"):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="1-2"):
-            runner_on_1st = 0
-            runner_on_2nd = 1
-        if (len(part3)==1) and (part3[-1][:3]=="2-3"):
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="2-3"):
-            runner_on_2nd = 0
-            runner_on_3rd = 1
-        if (len(part3)==1) and (part3[-1][:3]=="1-3"):
-            runner_on_1st = 0
-            runner_on_3rd = 1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="1-3"):
-            runner_on_1st = 0
-            runner_on_3rd = 1
-        if (len(part3)==1) and (part3[-1][:3]=="3-H") and team_at_bat==0:
-            #runner_on_1st = 0
-            runner_on_3rd = 0
-            vs = vs+1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="3-H") and team_at_bat==0:
-            #runner_on_1st = 0
-            runner_on_3rd = 0
-            vs = vs+1
-        if (len(part3)==1) and (part3[-1][:3]=="3-H") and team_at_bat==1:
-            #runner_on_1st = 0
-            runner_on_3rd = 0
-            hs = hs+1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="3-H") and team_at_bat==1:
-            #runner_on_1st = 0
-            runner_on_3rd = 0
-            hs = hs+1
-        if (len(part3)==1) and (part3[-1][:3]=="2-H") and team_at_bat==0:
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            vs = vs+1
-        if (len(part3)==2) and (part3[0]==[]) and (part3[-1][:3]=="2-H") and team_at_bat==0:
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            vs = vs+1
-        if (len(part3)==1) and (part3[-1][:3]=="2-H") and team_at_bat==1:
-            #runner_on_1st = 0
-            runner_on_2nd = 0
-            hs = hs+1
-    #################################################################################
-    if outs>2:
-        gs = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        #(outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat) = reset_state(gs, season)
-    else:
-        v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-        return reset_state(v, season)
-    return (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
+        hs = hs + runs
+    v = (outs, b1, b2, b3, inning, vs, hs, team_at_bat)
+    return reset_state(v, season)
+
+## The older, case-by-case versions of these functions are on the "baseball"
+## branch. They are kept here as names for compatibility.
+
+def convert_to_state_FC(current_game_state, play_record, season = 2023):
+    """
+    Same as convert_to_state (kept for compatibility).
+    """
+    return convert_to_state(current_game_state, play_record, season)
+
+def convert_to_state_S(current_game_state, play_record, season = 2023):
+    """
+    Same as convert_to_state (kept for compatibility).
+    """
+    return convert_to_state(current_game_state, play_record, season)
+
+def convert_to_state_D(current_game_state, play_record, season = 2023):
+    """
+    Same as convert_to_state (kept for compatibility).
+    """
+    return convert_to_state(current_game_state, play_record, season)
+
+def convert_to_state_T(current_game_state, play_record, season = 2023):
+    """
+    Same as convert_to_state (kept for compatibility).
+    """
+    return convert_to_state(current_game_state, play_record, season)
+
+def convert_to_state_E(current_game_state, play_record, season = 2023):
+    """
+    Same as convert_to_state (kept for compatibility).
+    """
+    return convert_to_state(current_game_state, play_record, season)
+
+home_team_bats_first = False   ## set for each game by event_file_to_game_states
 
 def reset_state(cgs, season = 2022):
     """
-    Returns the reset game state when there are three outs.
+    Returns the reset game state when there are three outs: no outs, bases
+    empty, and the other team at bat (the inning goes up by one after the
+    home team bats).
 
-    ##############################    
-    Need to add the info_inning parameter to the state, as this number is where the game
-    is typically over (9 innings). For double headers, this could be 7 innings, with a player
-    on 2nd base if the game is tied on reaching that point. For tie games in 2020 or later, 
-    there is a player on 2nd after this many inning. 
-    For now, we simply set this as a global constant.
-    ##############################
+    A runner placed on 2nd base at the start of an extra inning (2020 on) is
+    not added here: Retrosheet files record it with a radj record, which
+    convert_to_state processes. This also handles 7-inning games and the
+    postseason (which has no such runner) correctly.
+    The parameter season is kept for compatibility; it is no longer needed.
+
+    In the rare games where the home team bats first (Retrosheet's
+    "info,htbf,true", e.g. some relocated games in 2020), the global
+    home_team_bats_first is True; event_file_to_game_states sets it
+    for each game.
 
     EXAMPLES:
         sage: cgs = (3, 0, 1, 0, 5, 3, 3, 1)
@@ -6302,132 +1107,64 @@ def reset_state(cgs, season = 2022):
         sage: cgs = reset_state(cgs, season); cgs
          (0, 0, 0, 0, 12, 3, 3, 0)
 
-
     """
-    outs = cgs[0]
+    (outs, r1, r2, r3, inning, vs, hs, team_at_bat) = cgs
     if outs < 3:
-        return cgs
-    gm_st = cgs
-    outs = gm_st[0]
-    runner_on_1st = gm_st[1]
-    runner_on_2nd = gm_st[2]
-    runner_on_3rd = gm_st[3]
-    inning = gm_st[4]
-    vs = gm_st[5]
-    hs = gm_st[6]
-    team_at_bat = gm_st[7]
-    if outs>2:
-        outs = 0
-        runner_on_1st = 0
-        runner_on_2nd = 0
-        runner_on_3rd = 0
-        if team_at_bat==1:
-            inning = inning + 1
-            #print(inning, season, inning > info_inning_parameter, season > 2019, team_at_bat)
-            if (inning > info_inning_parameter) and (season > 2019):  ## typically, info_inning_parameter = 9
-                runner_on_2nd = 1
-            team_at_bat = 0
-        else:
-            #print(inning, season, inning > info_inning_parameter, season > 2019, team_at_bat)
-            team_at_bat = 1
-            if (inning > info_inning_parameter) and (season > 2019):  ## typically, info_inning_parameter = 9
-                runner_on_2nd = 1
-    v = (outs, runner_on_1st, runner_on_2nd, runner_on_3rd, inning, vs, hs, team_at_bat)
-    #print(season, inning, inning > info_inning_parameter, season > 2019, cgs, v)
-    return v
+        return tuple(cgs)
+    second_half = 0 if home_team_bats_first else 1
+    if team_at_bat == second_half:
+        return (0, 0, 0, 0, inning + 1, vs, hs, 1 - team_at_bat)
+    return (0, 0, 0, 0, inning, vs, hs, 1 - team_at_bat)
 
 def event_file_to_game_states(game_file, verbose=False):
     """
-    This returns the list of plays and corresponding game states.
+    This returns the list of plays (and radj records) and the corresponding
+    game states (the state after each play). No Play (NP) records are skipped.
 
-    This function is useful for debugging output flagged by the 
+    The game_file is a path relative to retrosheet_directory (or an absolute path).
+
+    This function is useful for debugging output flagged by the
     warning "The at-bat records between the state and the play record are inconsistent. Try again."
-    
-    verbose=True returns results form inning_ender as well
-    
+
+    verbose=True returns results from inning_ender as well
+
     EXAMPLES:
-        sage: game_file = "game-file_NYY-BAL_2023-04-08.txt"
+        sage: game_file = "BAL-home_2023/NYA-BAL-2023-04-08-0.txt"
         sage: L = event_file_to_game_states(game_file)
         sage: L[0]
          ('play,1,0,lemad001,22,BCFBS,K', (1, 0, 0, 0, 1, 0, 0, 0))
-        sage: L[81]
-         ('play,9,1,fraza001,22,CB.SBX,6/L6', (2, 0, 1, 0, 9, 4, 1, 1))
-        sage: L[82]
-         ('play,9,1,uriar001,10,.*BX,43/G4', (0, 0, 0, 0, 10, 4, 1, 0))
-        sage: game_file = "WAS-BAL-2022-06-22-0.txt"
-        sage: event_file_to_game_states(game_file)
-         [('play,1,0,hernc005,12,BFCX,4/L34-', (1, 0, 0, 0, 1, 0, 0, 0)),
-         ('play,1,0,sotoj001,00,X,E6/G4D.B-1', (1, 1, 0, 0, 1, 0, 0, 0)),
-         ('play,1,0,bellj005,11,C1BX,S8/L8S.1X3(85)', (2, 1, 0, 0, 1, 0, 0, 0)),
-          ...
-         ('play,6,1,manct001,10,BX,HR/F7LD.2-H', (2, 0, 0, 0, 6, 0, 7, 1)),
-         ('play,6,1,santa003,12,BCSX,S8/L8D', (2, 1, 0, 0, 6, 0, 7, 1)),
-         ('play,6,1,mounr001,00,,NP', (2, 1, 0, 0, 6, 0, 7, 1)),
-         ('play,6,1,mounr001,12,.CBSFX,9/F89D', (0, 0, 0, 0, 7, 0, 7, 0))]
-        sage: game_file = "/BAL-home_2022/NYA-BAL-2022-04-15-0.txt"
-        sage: L = event_file_to_game_states(game_file); L
-        [('play,1,0,rizza001,02,FFFH,HP', (0, 0, 0, 0, 1, 0, 0, 0)),
-         ('play,1,0,stanm004,01,SX,S8/G6M.1-2', (0, 0, 1, 0, 1, 0, 0, 0)),
-         ('play,1,0,donaj001,01,CX,8/F8D', (1, 0, 1, 0, 1, 0, 0, 0)),
-         ('play,1,0,gallj002,12,BFCX,31/G34.2-3;1-2', (2, 0, 1, 0, 1, 0, 0, 0)),
-         ...
-         ('play,11,0,gallj002,00,X,2/G2-', (0, 0, 0, 0, 11, 1, 0, 1)),
-         ('radj,haysa001,2', (0, 0, 1, 0, 11, 1, 0, 1)),
-         ('play,11,1,matej003,02,.LLFX,6/L6D', (1, 0, 1, 0, 11, 1, 0, 1)),
-         ('play,11,1,bemba001,32,BBBCCB,W', (1, 1, 1, 0, 11, 1, 0, 1)),
-         ('play,11,1,gutik001,32,SSB2BBFB,W.2-3;1-2', (1, 1, 1, 0, 11, 1, 0, 1)),
-         ('play,11,1,mullc002,02,.CCFS,K', (2, 1, 1, 0, 11, 1, 0, 1)),
-         ('play,11,1,uriar001,32,CFBB*B.>B,W.3-H(UR);2-3;1-2', (2, 1, 1, 0, 11, 1, 0, 1))]
-        sage: L = event_file_to_game_states(game_file, verbose=True)
-        sage: L[:8]
-        [('play,1,0,lemad001,22,BCFBS,K', (1, 0, 0, 0, 1, 0, 0, 0), 0),
-         ('play,1,0,judga001,32,BBBCSF.FB,W', (1, 1, 0, 0, 1, 0, 0, 0), 0),
-         ('play,1,0,rizza001,02,CFFX,36(1)1/GDP/G3', (0, 0, 0, 0, 1, 0, 0, 1), 1),
-         ('play,1,1,mullc002,02,CFX,S7/L7', (0, 1, 0, 0, 1, 0, 0, 1), 1),
-         ('play,1,1,rutsa001,31,B1BBCX,S17/G1.1-3', (0, 1, 0, 1, 1, 0, 0, 1), 1),
-         ('play,1,1,santa003,32,BBBFS.FFFX,9/SF/F89XD+.3-H', (1, 1, 0, 0, 1, 0, 1, 1), 0),
-         ('play,1,1,mounr001,10,BX,54(1)/FO/G56.B-1', (2, 1, 0, 0, 1, 0, 1, 1), 0),
-         ('play,1,1,hendg002,12,CF.BX,56(1)/FO/G56.B-1', (0, 0, 0, 0, 2, 0, 1, 0), 0)]
 
     """
-    game_dir = ""
-    #game_dir = game_file[4:7] + "-home_" + game_file[8:12] + "/"
-    #L = event_file_to_game_states(game_dir+game_file)
-    game_file0 = retrosheet_directory + game_dir + game_file
-    #print("bdcl->sobp->eftgs", game_file, "2\n", game_dir, "3\n", game_file0)
+    import os
+    global home_team_bats_first
+    if os.path.isabs(game_file):
+        game_file0 = game_file
+    else:
+        game_file0 = retrosheet_directory + game_file
     f = open(game_file0)
     lines = f.readlines()
-    N0 = len(lines)
-    #print(N0)
+    f.close()
     ans = []
     cgs = (0,0,0,0,1,0,0,0)
     season = 2023                            #### default initialization
-    #print(season)
     for f1 in lines:
         f2 = f1.rstrip()
         spl_rec = f2.split(",")
-        #print(spl_rec)
         if spl_rec[0]=="id":
             season = ZZ(spl_rec[1][3:7])    #### corrected season
-            #print(season)
-        if len(spl_rec)>6:
-            parts = separate_field_into_parts(spl_rec[-1])
-            #print(spl_rec, parts)
-        #print(cgs, f2)
-        if (f2[:4]=="play" or f2[:4]=="radj") and not("NP" in parts[0]):
-            #print(f2, season, cgs)
+            cgs = (0,0,0,0,1,0,0,0)
+            home_team_bats_first = False
+        if spl_rec[0]=="info" and spl_rec[1]=="htbf" and spl_rec[2]=="true":
+            home_team_bats_first = True
+            cgs = (0,0,0,0,1,0,0,1)
+        is_play = (spl_rec[0]=="play" and len(spl_rec)>6 and spl_rec[6]!="NP")
+        if is_play or spl_rec[0]=="radj":
             cgs = convert_to_state(cgs, f2, season)
-            #print(f2, season, cgs)
             if not(verbose):
                 ans = ans + [(f2, cgs)]
-            if verbose:
-                #print("3", game_file)
+            else:
                 ans = ans + [(f2, cgs, inning_ender(f2, game_file)[-1])]
-            #cgs = cgs0
-            #print(cgs, len(ans), f2)
-    f.close()
     return ans
-
 
 
 ##################################################################################
@@ -6836,10 +1573,7 @@ def frequency_states_team_season(season = 2022, team="BAL", post_season = False,
     EXAMPLES:
         
     """
-    if team in ["SFN","PHI", "NYN","SDN","MIL","LAN","COL"]:
-        master_file = str(season)+team+".EVN"
-    else:
-        master_file = str(season)+team+".EVA"
+    master_file = event_file_name(season, team, post_season)
     if not(post_season):
         master_file0 = retrosheet_directory+master_file
     else:
@@ -7099,13 +1833,7 @@ def frequency_transitions_team_season(season = 2022, team="BAL", post_season = F
           (134, ((2, 0, 1, 0), (0, 0, 0, 0)))]
 
     """
-    if team in NL_team_names:
-        master_file = str(season)+team+".EVN"
-    elif team in AL_team_names:
-        master_file = str(season)+team+".EVA"
-    else:
-        print("Team name must be in AL or in NL.")
-        master_file = str(season)+team+".EVA"
+    master_file = event_file_name(season, team, post_season)
     if not(post_season):
         master_file0 = retrosheet_directory+master_file
     else:
@@ -7203,16 +1931,12 @@ def homegame_list(season = 2022, team="BAL", post_season = False):
         sage: homegame_list(season = 2023, team="BAL", post_season = False)
          'NYA-BAL-2023-04-07-0,NYA-BAL-2023-04-08-0, ... ,BOS-BAL-2023-10-01-0,'
     """
-    if team in ["SFN","PHI", "NYN","SDN","MIL","LAN","COL"]:
-        master_file = str(season)+team+".EVN"
-    else:
-        master_file = str(season)+team+".EVA"
+    master_file = event_file_name(season, team, post_season)
     if not(post_season):
         master_file0 = retrosheet_directory+master_file
     else:
         master_file0 = retrosheet_directory+"postseason/"+master_file
     f = open(master_file0,"r")
-    g = open(game_outfile,"a")
     lines = f.readlines()
     N0 = len(lines)
     #print(N0)
@@ -7228,7 +1952,6 @@ def homegame_list(season = 2022, team="BAL", post_season = False):
             #id_list = id_list + [(i, f1[6:])]
             #print((i, lines[i+2][-4:]), (i, f1[6:]))
     f.close()
-    g.close()
     return team_and_date
 
 
@@ -7259,10 +1982,7 @@ def list_last_inning_team_season(season = 2022, team="BAL", post_season = False)
 
 
     """
-    if team in ["SFN","PHI", "NYN","SDN","MIL","LAN","COL"]:
-        master_file = str(season)+team+".EVN"
-    else:
-        master_file = str(season)+team+".EVA"
+    master_file = event_file_name(season, team, post_season)
     if not(post_season):
         master_file0 = retrosheet_directory+master_file
     else:
@@ -7338,7 +2058,8 @@ def save_game_event_log(game_outfile, master_file = "2023BAL.EVA", play_date = "
         master_file0 = retrosheet_directory+"postseason/"+master_file
     f = open(master_file0,"r")
     game_outfile0 = retrosheet_directory + game_outfile
-    g = open(game_outfile0,"a")
+    os.makedirs(os.path.dirname(game_outfile0), exist_ok=True)   ## e.g. BAL-home_2025/
+    g = open(game_outfile0,"w")       ## "w", not "a": re-running must not duplicate the game
     lines = f.readlines()
     N0 = len(lines)
     i0 = 0; j0 = 0 ## initialize
@@ -7657,6 +2378,15 @@ def retrosheet_game_scores(game_log_csv_file = "../gamelogs/gl2023.csv"):
 
     """
     glf = retrosheet_directory + game_log_csv_file
+    if not os.path.exists(glf):
+        ## also accept GL2025.TXT, and the game log next to the event files
+        ## (as in https://github.com/chadwickbureau/retrosheet)
+        d, b = os.path.split(glf)
+        for alt in [os.path.join(d, b.upper()), os.path.join(d, b.lower()),
+                    retrosheet_directory + b.upper(), retrosheet_directory + b.lower()]:
+            if os.path.exists(alt):
+                glf = alt
+                break
     import csv
     f = open(glf, "r")
     lines = f.readlines()
@@ -8514,10 +3244,7 @@ def errors_in_homegames(season = 2023, team = "BAL", verbose = False, verbose_ta
     errorsh8 = []  ## errors by ht center fielder
     errorsh9 = []  ## errors by ht right fielder
     post_season = False
-    if team in NL_team_names:
-        master_file = str(season)+team+".EVN"
-    else:
-        master_file = str(season)+team+".EVA"
+    master_file = event_file_name(season, team, post_season)
     if not(post_season):
         master_file0 = retrosheet_directory+master_file
     else:
@@ -10174,10 +4901,11 @@ def remove_all_zero_rows_and_columns(A):
 def runs_rank_homegames(team = "BAL", season = 2022):
     """
     Returns total runs ranking of all the visiting teams who played <team> in the <season> home games of <team>.
+    The i-th entry is for the team mlb_team_names(season)[i].
 
     EXAMPLES:
        sage: rrh = runs_rank_homegames(team = "ARI", season = 2023)
-       sage: L = [(rrh[i], MLB_team_names[i]) for i in range(30)]
+       sage: L = [(rrh[i], mlb_team_names(2023)[i]) for i in range(30)]
        sage: L.sort()
        sage: print(L)
         [(-13, 'NYN'), (-13, 'PHI'), (-9, 'HOU'), (-7, 'SLN'), (-6, 'SEA'), (-5, 'ATL'),
@@ -10188,12 +4916,13 @@ def runs_rank_homegames(team = "BAL", season = 2022):
        sage: 
 
     """
-    v00 = [0*i  for i in range(30)]
+    teams = mlb_team_names(season)   ## the 30 teams of that season, in the order of MLB_team_names
+    v00 = [0*i  for i in range(len(teams))]
     S = scores_in_homegames(team, season)
-    j0 = MLB_team_names.index(team)
+    j0 = teams.index(team)
     #print(j0, team)
-    for i in range(30):
-        tn = MLB_team_names[i]
+    for i in range(len(teams)):
+        tn = teams[i]
         S_tn_ht = [(x[3],x[4]) for x in S if x[1]==tn]
         tn_score_vs_team = sum([y[0] for y in S_tn_ht])
         team_score_vs_tn = sum([y[1] for y in S_tn_ht])
@@ -10220,12 +4949,13 @@ def wins_rank_homegames(team = "BAL", season = 2022, verbose = False):
           (2, 4, 'OAK'), (2, 6, 'KCA'), (3, 3, 'MIL'), (3, 3, 'SDN'), (3, 3, 'TOR'), (3, 4, 'TBA'), (3, 6, 'DET'), (3, 7, 'CLE'), (4, 7, 'MIN')]
 
     """
-    v00 = [0*i  for i in range(30)]
+    teams = mlb_team_names(season)   ## the 30 teams of that season, in the order of MLB_team_names
+    v00 = [0*i  for i in range(len(teams))]
     S = scores_in_homegames(team, season)
-    j0 = MLB_team_names.index(team)
+    j0 = teams.index(team)
     wl = []
-    for i in range(30):
-        tn = MLB_team_names[i]
+    for i in range(len(teams)):
+        tn = teams[i]
         S_tn_ht = [(x[3],x[4]) for x in S if x[1]==tn]
         win_vt_vs_ht = [sgn(y[0]-y[1]) for y in S_tn_ht]
         if verbose:
