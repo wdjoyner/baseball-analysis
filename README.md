@@ -2,21 +2,104 @@ Baseball sabermetric functions, in python/sagemath (sagemath.org)
 
 This file is intended to mine data from Retrosheet event files.
 
+The earlier version of this code (2024) is on the `baseball` branch.
+On `main`, the play-by-play engine (`convert_to_state`) follows the Retrosheet
+event grammar, and is checked against the Chadwick tools for every play
+from 1990 to 2025 (regular season and postseason: 83,228 games, about 6.6 million plays).
 
- To create the log file for a report of the form (for example)
- "Game states via Retrosheet: Errors in DET 2019 home games"
- perform the following steps:
- 1) add subdirectory "DET-home_2019" to events
- 2) run
+
+## Getting the data
+
+Retrosheet publishes each season's event files in the fall after the season
+(the 2025 files came out on December 1, 2025): https://www.retrosheet.org/game.htm
+
+The Chadwick Baseball Bureau keeps a copy on GitHub, which you can update with
+`git pull`. To get just the seasons you want (the whole thing is large):
+
+    git clone --filter=blob:none --sparse https://github.com/chadwickbureau/retrosheet
+    cd retrosheet
+    git sparse-checkout set seasons/2025
+
+That gives a folder `seasons/2025` with the event files (2025BAL.EVA, 2025ATL.EVN, ...),
+the postseason files (2025WS.EVE, ...), the rosters, TEAM2025, and the game log GL2025.TXT.
+
+Tell the code where the event files are, in one of two ways:
+
+* set the environment variable before starting Sage:
+  `export RETROSHEET_DIR=/path/to/events/`
+* or, after loading the file in Sage:
+  `sage: retrosheet_directory = "/path/to/events/"`
+
+The folder name should end in `events/`, since a few functions look for log files
+in the folder above it. (If neither is set, the old defaults are used:
+`/home/wdj/baseball/retrosheet-databases/events/` on Linux and
+`/Users/davidjoyner/baseball/retrosheet-data/events/` on the Mac.)
+
+Notes on recent seasons:
+
+* From 2025 the Athletics (in Sacramento) have the Retrosheet code ATH instead of OAK.
+  `mlb_team_names(season)` gives the 30 codes of a given season.
+* The runner placed on 2nd base in extra innings (from 2020) comes from the radj
+  records in the event files, so 7-inning games (2020-21) and the postseason
+  (which has no such runner) are handled correctly.
+
+
+## Error reports for a season
+
+To create the log file for a report of the form (for example)
+"Game states via Retrosheet: Errors in DET 2019 home games":
+
+    sage: load("baseball_retrosheet.sage")
     sage: frequency_transitions_team_season(season = 2019, team="DET", post_season = False, save_game_files = True)
-    sage: Errors_DET_2019 = errors_in_homegames(season = 2019, team = "DET", verbose=True) 
- 3) Save screen output to "errors-in-DET-2019-homegames_sage-log.txt"
- 4) edit to a latex file.
+    sage: Errors_DET_2019 = errors_in_homegames(season = 2019, team = "DET", verbose=True)
+
+The first command creates the folder `DET-home_2019` in the events folder (if needed)
+and splits the season's event file into one file per game. It is safe to run it again.
+
+To do this for every team at once, and save the output in files
+(`errors-in-DET-2019-homegames_sage-log.txt`, ready to edit into a LaTeX file,
+and `transitions-DET-2019-homegames.txt`) in the folder above the events folder:
+
+    sage run_season.sage 2019            # all teams
+    sage run_season.sage 2019 DET BAL    # some teams
+
+All 30 teams of 2025 take about 30 seconds.
 
 
+## Checking the code against Chadwick
+
+The Chadwick tools (https://github.com/chadwickbureau/chadwick) compute the game
+state before every play. `tests/check_against_chadwick.sage` compares them with
+this code, play by play, for a whole season. Install Chadwick with
+
+    brew install chadwick           # Mac (Homebrew)
+
+or build it from source on Linux:
+
+    git clone https://github.com/chadwickbureau/chadwick
+    cd chadwick
+    autoreconf -i && ./configure && make && sudo make install
+
+Then, from the top of this repository:
+
+    sage tests/check_against_chadwick.sage 2025 /path/to/events/
+    sage tests/check_against_chadwick.sage 2025 /path/to/events/ --postseason
+
+The events folder needs the TEAM2025 and roster (*.ROS) files that come with the
+event files. When everything agrees it prints
+
+     season 2025 (regular season): 2430 games, 189311 plays
+     all plays agree with Chadwick in 2430 games; 0 games with a problem
+
+and otherwise lists the first play in each game where the two disagree.
+This is worth running on each new season, in case Retrosheet uses notation
+the code hasn't seen before.
 
 
+## Functions
 
+* mlb_team_names(season = 2025)
+* event_file_name(season = 2025, team = "BAL")
 * baseball_states()
 * baseball_state_graph()
 * game_id_list(season = 2022, team="BAL")
@@ -25,12 +108,9 @@ This file is intended to mine data from Retrosheet event files.
 * list_of_homegame_filenames(season = 2023, team = "BAL")
 * homegame_list(season = 2022, team="BAL", post_season = False)
 * list_last_inning_team_season(season = 2022, team="BAL", post_season = False)
-* convert_to_state_FC(current_game_state, play_record, season = 2022)
-* convert_to_state_S(current_game_state, play_record, season = 2022)
-* convert_to_state_D(current_game_state, play_record, season = 2022)
-* convert_to_state_T(current_game_state, play_record, season = 2022)
-* convert_to_state_E(current_game_state, play_record, season = 2023)
 * convert_to_state(current_game_state, play_record, season = 2022)
+* parse_retrosheet_event(event_text)
+* apply_retrosheet_event(bases, event_text)
 * reset_state(cgs, season = 2022)
 * separate_field_into_parts(field0)
 * event_file_to_game_states(game_file)
@@ -77,7 +157,13 @@ This file is intended to mine data from Retrosheet event files.
 * remove_all_zero_rows_and_columns(A)
 * wins_rank_homegames(team = "BAL", season = 2022, verbose = False)
 
-last modified 2024-11-20 by wdj
+   ** Season driver (run_season.sage) **
+* run_season(season, teams = None)
+
+   ** Test (tests/check_against_chadwick.sage) **
+* check_season(season, events_dir, postseason = False)
+
+last modified 2026-11-16 by wdj
 
 copyright David Joyner, 2024
 modified BSD license, meaning:
