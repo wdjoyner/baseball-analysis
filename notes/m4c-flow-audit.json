@@ -1,0 +1,85 @@
+{
+  "seasons": {
+    "2023": {
+      "half_innings": 42555,
+      "runs": 21703,
+      "plays": 187597,
+      "arrival": {
+        "error": [
+          293,
+          279
+        ],
+        "nonerror": [
+          10252,
+          9204
+        ]
+      }
+    },
+    "2024": {
+      "half_innings": 42547,
+      "runs": 20560,
+      "plays": 185975,
+      "arrival": {
+        "error": [
+          298,
+          283
+        ],
+        "nonerror": [
+          9947,
+          8787
+        ]
+      }
+    },
+    "2025": {
+      "half_innings": 42503,
+      "runs": 20876,
+      "plays": 186332,
+      "arrival": {
+        "error": [
+          270,
+          303
+        ],
+        "nonerror": [
+          10036,
+          8783
+        ]
+      }
+    },
+    "2026": {
+      "half_innings": 42532,
+      "runs": 20963,
+      "plays": 187163,
+      "arrival": {
+        "error": [
+          251,
+          224
+        ],
+        "nonerror": [
+          10255,
+          9062
+        ]
+      }
+    }
+  },
+  "pooled": {
+    "half_innings": 170137,
+    "runs": 84102,
+    "plays": 747067,
+    "arrival": {
+      "error": [
+        1112,
+        1089
+      ],
+      "nonerror": [
+        40490,
+        35836
+      ]
+    }
+  },
+  "fitted_initial": 0.4943192838712332,
+  "observed_initial": 0.4967184975767367,
+  "arrival_mean": {
+    "error": 0.97931654676259,
+    "nonerror": 0.8850580390219808
+  }
+}
