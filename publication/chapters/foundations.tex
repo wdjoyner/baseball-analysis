@@ -1,0 +1,245 @@
+\chapter{Introduction and research questions}
+\label{ch:intro}
+
+\section{A mistake changes a baseball game}
+Imagine a batter leading off an inning. A routine ground ball is
+misplayed, and the batter reaches first. No run has scored, but the
+inning has changed: the offense now has a runner on first rather than
+one out. How can we describe that difference mathematically?
+
+A fielding error is an official scoring decision. It is not the
+same as a missed defensive opportunity, and it does not necessarily
+cause a run. The first edition \cite{Joyner2024} catalogued errors in
+one season and examined the game states surrounding them. Here we
+extend the inquiry to four seasons, separating frequency, conditional
+probability, immediate scoring and expected future scoring.
+
+\section{Five questions}
+Our starting point is a distinction between how often a situation
+occurs and how risky it is once it occurs. A state may account for a
+large fraction of errors merely because it occurs often. The
+denominator matters as much as the numerator. We ask:
+\begin{enumerate}
+\item How often do the different game configurations occur?
+\item Does the probability of an error depend on the configuration?
+\item How stable are these differences across seasons and across
+      types of plays?
+\item How can a transition between states be valued in runs?
+\item What information is lost when we replace a full baseball
+      game state by just the number of outs and occupied bases?
+\end{enumerate}
+
+The final question is a mathematical modeling question. Two plays
+can lead to exactly the same base-out state but leave different
+batters, pitchers, counts or histories. A model may be useful
+without being a literal description of the process that generated
+the data.
+
+\section{What the four seasons show}
+
+Our population consists of \StudyGames\ regular-season games and
+\StudyPlays\ analytical events, of which \StudyErrorPlays\ contain
+at least one error. The number of individual charged errors is
+\StudyErrors. We find that the pooled risk of an error is
+\EmptyRisk\ with empty bases and \FirstRisk\ with a lone runner on
+first. The latter risk is about \FirstRiskRatio\ times the former.
+The association persists in a more restricted contact-event
+population; the statistical analysis and its caveats appear in
+Chapter~\ref{ch:error-statistics}.
+
+The second mathematical chapter uses completed regulation
+half-innings to construct a directed graph of observed transitions.
+Its edge values account for both immediate runs and changes in
+expected future runs. An average error-labelled play in this
+population has a realized run-expectancy value of \REErrorValue\
+runs. This is an observational description of what happened, not
+a counterfactual estimate of the cost of the error.
+
+\section{Relationship to earlier work}
+Situational error patterns have a substantial history. Ruane
+\cite{Ruane2005} examines all 24 base-out states and separates
+groundouts, flyouts and strikeouts. His expanded definition of
+reaching on error and his denominators differ from ours. Our
+results are a modern extension using explicitly charged errors,
+not a claim of priority for the state-dependence observation.
+The present study also draws on established Markov models of
+baseball \cite{BukietHaroldPalacios1997} and the run-expectancy
+framework \cite{FanGraphsRE24}. Chapters~\ref{ch:error-statistics}
+and~\ref{ch:markov} explain our particular estimands and limitations.
+
+\chapter{Game states and Retrosheet}
+\label{ch:states}
+\section{The full state and its projection}
+A convenient encoding of a game immediately before a play is
+\[
+ x=(o,b_1,b_2,b_3,i,v,h,a).
+\]
+Here \(o\) counts outs; \(b_j\) is 1 when base \(j\) is occupied and
+0 otherwise; \(i\) is the inning; \(v,h\) are visitor and home
+scores; and \(a=0\) indicates the visiting offense, \(a=1\) the
+home offense. The encoding is a summary, not a complete description
+of the players, pitch count, or all circumstances of the game.
+
+For example, \(x=(2,1,1,1,3,4,5,0)\) describes two outs and
+loaded bases in the third inning, with the visitors batting and
+trailing 4--5. Much of the analysis depends only on its projection
+\[
+ \pi(x)=(o,b_1,b_2,b_3)\in\mathcal S
+ =\{0,1,2\}\times\{0,1\}^3.
+\]
+The projection discards information, which is precisely why
+a fitted Markov chain on \(\mathcal S\) requires careful interpretation.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.2cm,>=Latex]
+\node[draw,rounded corners,align=center,minimum width=4.1cm] (full)
+ {Full game state\\$(o,b_1,b_2,b_3,i,v,h,a)$};
+\node[draw,rounded corners,align=center,right=of full,minimum width=3.8cm] (reduced)
+ {Base-out state\\$(o,b_1,b_2,b_3)$};
+\draw[->,thick] (full)--node[above]{$\pi$}(reduced);
+\node[below=of full,align=center] (other) {Inning, score, batting side};
+\draw[dashed] (full)--(other);
+\end{tikzpicture}
+\caption{Projection from the eight-coordinate encoding to the
+four-coordinate base-out state. Player identity and pitch count are
+not encoded even in the eight-coordinate state.}
+\label{fig:projection}
+\end{figure}
+
+The number of states is \(3\cdot 2^3=24\). The software indexes
+them by \(8o+b_1+2b_2+4b_3\), so that the empty, zero-out state has
+index 0 and the loaded, two-out state index 23. A separate terminal
+index 24 is used only in the half-inning graph. Figure~\ref{fig:projection}
+shows the distinction between the encodings.
+
+\section{Reading an event file}
+Retrosheet event files describe games through comma-separated
+records \cite{Retrosheet}. The following is a brief reading guide:
+\begin{center}
+\begin{tabular}{lp{.72\linewidth}}
+\toprule
+Record & Purpose\\
+\midrule
+\texttt{id} & Unique game identifier, including the designated home
+club, date and game number.\\
+\texttt{info} & Game metadata, such as teams and location.\\
+\texttt{start} & Starting player and lineup information.\\
+\texttt{sub} & Substitution record.\\
+\texttt{play} & Inning, batting side, batter ID, count, pitch sequence
+and event description.\\
+\texttt{data} & Additional game data, including earned-run records.\\
+\bottomrule
+\end{tabular}
+\end{center}
+A play record may carry several runner advances and multiple error
+credits. A no-play record (\texttt{NP}), often accompanying a
+substitution, is not included in our analytical events. An event
+need not complete a plate appearance. For example, a stolen-base
+attempt or a foul-ball error may occur while the batter remains at
+the plate. Chadwick \cite{Chadwick} interprets the detailed
+event notation; our independent Python state engine is checked
+against its output.
+
+\section{A transition with no change of state}
+The original book includes the following play from Seattle at
+Baltimore on June 23, 2023:
+\begin{quote}\small
+\texttt{play,1,1,hendg002,31,BBCBF,FLE7}
+\end{quote}
+The validated ledger confirms an \texttt{FLE7} event in game
+\texttt{BAL202306230}, event 5. A foul fly was misplayed by the left
+fielder, with no out, run or runner advance. The projected state
+was \((0,0,0,0)\) both before and after. The batter remained at
+the plate. The raw record is quoted from the historical edition;
+the event ID, state and credit are checked against the current
+validated ledger. This example illustrates why self-loops belong
+in a baseball transition graph, and why the count can contain
+information that the projected state does not.
+
+\section{Outs, runs and inning boundaries}
+Before a third-out reset, a simple accounting relation can be
+useful. In a conventional transition with no discarded or newly
+placed runners, the starting runners plus a newly participating
+batter (if any) equal the ending runners plus the outs and runs
+on the play. This requires the stated accounting assumptions;
+it is not a universal equation for raw records. A non-batter
+event can remove a runner without introducing a batter. At the
+third out remaining runners are abandoned and the next half-inning
+begins with reset outs and bases.
+
+The state engine handles those resets, including the Retrosheet
+home-team-bats-first flag and automatic runners in extra innings.
+The run-expectancy graph instead stops at the third out. The two
+encodings answer different questions. Appendix~\ref{app:events}
+contains a validated state trace from Baltimore's 2023 home opener.
+
+\chapter{Measuring defensive performance}
+\label{ch:defense}
+\section{Official errors and opportunities}
+Under official scoring, an error is a judgment about a misplay and
+ordinary effort \cite{MLBError,MLBOrdinaryEffort}. Errors are not
+all failed attempts to make an out. Conversely, a player with
+excellent range may attempt difficult plays that other players
+never reach. Recorded errors alone therefore cannot identify
+defensive talent. A single event can charge two errors, for
+example when a fielding misplay is followed by a throwing misplay.
+
+Kalist and Spurr \cite{KalistSpurr2006} report associations of
+errors with playing conditions and evidence of historical
+home-favoring scorer bias. That does not establish current scorer
+bias or its magnitude. A home-away difference could reflect many
+features of the games, teams and opponents.
+
+\section{Defensive efficiency}
+The operational defensive efficiency ratio used in this book is
+\[
+ D=PA-BB-SO-HBP-HR,\qquad
+ \mathrm{DER}=1-\frac{H+ROE-HR}{D}.
+\]
+Here \(PA\) denotes plate appearances, \(BB\) walks (including
+intentional walks), \(SO\) strikeouts, \(HBP\) hit-by-pitch events,
+\(HR\) home runs and \(H\) hits; \(ROE\) denotes primary
+reach-on-error events. These are opposing offensive events faced
+by the defense. Catcher's interference enters \(PA\), not \(ROE\).
+The formula is an operational convention consistent with the
+original book, not a promise of equality with every provider's
+DER. The numerator of the failure fraction is not the number of
+all error-containing events.
+
+Spatial fielding models such as Bayesball
+\cite{JensenShirleyWyner2009} and tracking measures such as Statcast
+Outs Above Average \cite{MLBOAA} estimate performance relative to
+opportunities. The first edition discussed other measures including
+UZR and SDI. We do not regenerate those metrics or attempt a
+tracking-based estimate. Kahan \cite{Kahan2025} examines changes
+over time in the role of team fielding relative to pitching.
+Our counts are complementary to, rather than replacements for,
+those measures.
+
+\section{Choosing a denominator}
+Suppose a club commits 80 errors in 6,000 defensive plays, 79 of
+which contain an error. Its charged errors per play are \(80/6000\);
+its error-event probability is \(79/6000\). Suppose 20 of the
+79 error plays have a run scoring, with 25 runs in total. Then
+the scoring probability is \(20/79\), whereas the mean number
+of runs is \(25/79\). These invented numbers illustrate the
+definitions, not an actual club-season.
+
+A league rate is obtained by pooling numerators and denominators;
+the average of 30 club rates gives each club equal weight and
+need not match the pooled rate. Likewise, an error count by
+position is not a position-specific risk without an exposure
+count for that position.
+
+\section{Two views of the same games}
+The old team chapters group games by the designated home club.
+A visiting-error column in Baltimore's chapter is thus the
+aggregate of the visiting defenses in Baltimore's designated home
+games, not the Orioles' away defense. The revised data keep
+both views. The actual-club view attributes each error to the
+defending club, regardless of game location. The designated-home
+view preserves the original research population. The distinction
+matters even at neutral venues, where designation is not physical
+location. Chapter~\ref{ch:teams} uses the actual-club view for
+rankings and explains the companion supplement.
