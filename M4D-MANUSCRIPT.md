@@ -115,3 +115,38 @@ from the verified inputs, without inferential or causal claims.
 The covariance estimates and previous computational results remain
 unchanged. The final compilation and review record is separate from
 this response.
+
+## Fable referee response (Draft 3)
+
+Fable (Claude) independently rebuilt the four-season pipeline at the
+Draft 1 commit and verified the statistics and Chapter 4–5 proofs.
+Draft 3 supersedes the misleading all-event composition presentation:
+we retain its algebra and report the logging asymmetry, but use an
+all-exposure numerator split and restricted batter/contact symmetric
+comparisons. The added diagnostics are generated from the validated
+archives by publication/referee_diagnostics.py. The empty unknown
+contact category is identified explicitly. Catcher's interference
+and its exclusion sensitivity are documented. The arrival-label
+comparison now includes a game-cluster interval and explicit caution;
+opening and revisiting state zero are separately summarized. A
+completed-innings 1–8 expectancy sensitivity is also included.
+
+The shared-franchise standard error is larger for the central contrast;
+this does not supply a universal multiplier for other intervals or
+Wald statistics. Fable's season relabeling simulation was not rerun
+because its companion scripts were not attached; we retain the
+small-cell and reference-distribution caveat rather than present
+that simulation as independently reproduced or as an exact permutation
+test under the actual schedule. The full primary-event breakdown is
+not reproduced here; the interference count and number of charges
+per event are checked instead. Lindsey's early work is cited, the
+flow proposition is numbered, the hypothesis and runner accounting
+are displayed, and the glossary, closing summary, reproduction paths,
+referee roles and bibliography have been refined.
+
+Editorial decisions pending approval: the approved seven-chapter book
+architecture, 11-point Latin Modern typography, title, numeric
+bibliography, historical reconciliation appendix and existing license
+are retained rather than mechanically applying every paper-style rule.
+No author email or change of license is made without approval.
+The original statistical algorithms and the historical PDF are unchanged.
