@@ -22,8 +22,10 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def verified(directory):
+def verified(directory, required=()):
     m = json.loads((directory / "manifest.json").read_text())
+    if not set(required)<=set(m["output_sha256"]):
+        raise ValueError("Required file hashes are absent")
     for name, digest in m["output_sha256"].items():
         if not re.fullmatch(r"[a-z_]+\.csv", name) or sha(directory / name) != digest:
             raise ValueError(f"Input hash mismatch: {name}")
@@ -99,7 +101,9 @@ def coordinates(rows, field, lo=None, hi=None):
 
 def generate(database,comparisons,output):
     database,comparisons,output=map(Path,(database,comparisons,output))
-    dm,cm=verified(database),verified(comparisons)
+    dm=verified(database,("summary.csv","states.csv","positions.csv","rankings.csv","league_statistics.csv"))
+    cm=verified(comparisons,("state_rates.csv","empty_vs_first.csv","standardized_rates.csv",
+                             "scoring_association.csv","primary_tests.csv","state_weights.csv"))
     years=[str(y) for y in cm["years"]]
     if not years or years!=sorted(set(years),key=int) or any(not re.fullmatch(r"\d{4}",y) for y in years):
         raise ValueError("Invalid season list")
@@ -123,6 +127,8 @@ def generate(database,comparisons,output):
         raise ValueError("Unexpected primary test family")
     league=[sm[y,"league","MLB","all"] for y in years]
     for y,r,mi,ci_ in zip(years,league,dm["seasons"],cm["input_manifests"]):
+        if hashlib.sha256((json.dumps(mi,indent=2)+"\n").encode()).hexdigest()!=ci_["m2b_manifest_sha256"]:
+            raise ValueError(f"M2b/M2c provenance mismatch: {y}")
         for k in ("games","plays","error_plays"):
             if int(r[k])!=int(mi[k]) or int(r[k])!=int(ci_[k]):
                 raise ValueError(f"Manifest mismatch: {y} {k}")
@@ -215,7 +221,8 @@ def generate(database,comparisons,output):
               r"\node[anchor=east,font=\bfseries\small] at (-.8,.65) {Runners};"]
         maximum=max(float(bs["pooled",o,b]["rate"]) for o in range(3) for b in range(8))
         for o in range(3):
-            heat.append(rf"\node[font=\bfseries\small] at ({o},.65) {{{o} outs}};")
+            heading=f"{o} out" if o==1 else f"{o} outs"
+            heat.append(rf"\node[font=\bfseries\small] at ({o},.65) {{{heading}}};")
         for b,label in enumerate(BASES):
             heat.append(rf"\node[anchor=east] at (-.8,{-b}) {{{label}}};")
             for o in range(3):
@@ -239,20 +246,25 @@ def generate(database,comparisons,output):
             for c in clubs:
                 summary=[sm[y,"home_club",c,s] for s in SIDES]
                 parts=[rf"\subsection*{{{c}, {y}: designated home games}}",
-                    r"\noindent Home and visitor refer to the defending side in these games.",
-                    r"\begin{center}",
+                    r"\noindent Home and visitor refer to the defending side; position totals count charged errors.",
+                    r"\begin{center}\small",
+                    r"\begin{minipage}[t]{.48\linewidth}\vspace{0pt}\centering",
                     table("lrr",["Measure","Home","Visitor"],
                          ([label,*[num(r[key]) for r in summary]] for key,label in
                           [("games","Games"),("plays","Plays"),("error_plays","Error plays"),("errors","Charged errors"),
                            ("runs_on_error_plays","Runs on error plays"),("scoring_error_plays","Scoring error plays")])),
-                    r"\par\medskip",
-                    table("lrr",["Position","Home errors","Visitor errors"],
+                    r"\end{minipage}\hfill\begin{minipage}[t]{.48\linewidth}\vspace{0pt}\centering",
+                    table("lrr",["Position","Home E","Visitor E"],
                          ([p,*[pos[y,"home_club",c,s,p]["errors"] for s in SIDES]] for p in
                           ("P","C","1B","2B","3B","SS","LF","CF","RF","unknown"))),
-                    r"\end{center}\clearpage",r"\begin{center}\small",
-                    table("llrrrr",["Runners","Outs","Home plays","Home E plays","Visitor plays","Visitor E plays"],
-                         ([BASES[b],o,*[st[y,"home_club",c,s,o,b][k] for s in SIDES for k in ("plays","error_plays")]]
+                    r"\end{minipage}\par\bigskip",
+                    r"\textbf{Pre-play state counts and error-play rates}\par\smallskip",
+                    table("llrrrrrr",["Runners","Outs","Home N","Home E",r"Home \%","Vis. N","Vis. E",r"Vis. \%"],
+                         ([BASES[b],o,*[v for s in SIDES for v in (st[y,"home_club",c,s,o,b]["plays"],
+                                st[y,"home_club",c,s,o,b]["error_plays"],
+                                pct(st[y,"home_club",c,s,o,b]["error_probability_given_state"],2))]]
                           for b in range(8) for o in range(3))),
+                    r"\par\smallskip\footnotesize N = plays; E = error plays in this table; -- = no exposure.",
                     r"\end{center}\clearpage"]
                 emit(f"teams/{y}-{c}.tex","\n".join(parts)+"\n")
                 all_teams.append(rf"\input{{generated/teams/{y}-{c}.tex}}")
