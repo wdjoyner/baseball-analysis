@@ -1,0 +1,146 @@
+\FloatBarrier
+\section{Contact events and the composition of plays}
+\label{sec:composition}
+
+The all-event denominator includes runner-only events. Ruane's
+situational comparisons \cite{Ruane2005} suggest examining a
+more restricted population. We call a completed batter event
+with Chadwick primary code 2 or 18--23 a \emph{contact event}.
+This includes generic outs, primary errors, fielder's choices and
+hits, including home runs and foul outs. It is not the conventional
+balls-in-play denominator that excludes home runs.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/contact.tex}
+\caption{Pooled error risk within the contact-event population,
+separating empty bases from any occupied bases at each out count.
+N denotes contact events.}
+\label{tab:contact}
+\end{table}
+Table~\ref{tab:contact} shows that the association persists at all
+three out counts, though the two-out difference is smaller.
+The modern out-type analogue in the companion data further
+restricts batter events to primary codes 2, 3 and 18, excluding
+sacrifice hits, and counts primary reach-on-error separately.
+It does not replicate Ruane's expanded historical coding.
+
+\subsection{An exact decomposition}
+
+Partition the analytical events into six mutually exclusive
+types \(T\): ground contact, airborne contact, contact of unknown
+type, strikeout, other batter event, and non-batter event.
+The last category includes runner-only events and non-batter
+foul errors. Unknown classifications are retained.
+For state populations \(a\) and \(b\), write
+\[
+ w_{st}=\widehat P(T=t\mid S\in s),\qquad
+ p_{st}=\widehat P(\mathcal E\mid S\in s,T=t),
+ \quad s\in\{a,b\}.
+\]
+Here \(a\) means empty bases and \(b\) a lone runner on first,
+pooling outs. The law of total probability gives
+\[
+ p_s=\sum_t w_{st}p_{st}.
+\]
+A term with zero exposure contributes zero to this sum, without
+defining its conditional risk. On common support, simple algebra
+gives the symmetric identity
+\begin{align*}
+ w_{bt}p_{bt}-w_{at}p_{at}
+ &= (w_{bt}-w_{at})\frac{p_{at}+p_{bt}}{2}\\
+ &\quad+\frac{w_{at}+w_{bt}}{2}(p_{bt}-p_{at}).
+\end{align*}
+The first term is associated with different type shares; the
+second with different risks within types. Types supported in
+only one population contribute their observed weighted risk
+to a separate exclusive-support term. Summing gives an exact
+accounting decomposition of the empirical risk difference.
+
+\begin{table}[htbp]
+\centering\small
+\resizebox{\linewidth}{!}{\input{generated/book/decomposition.tex}}
+\caption{Symmetric decomposition of the pooled all-event risk
+difference. Signed components are in percentage points.}
+\label{tab:composition}
+\end{table}
+
+The two components in Table~\ref{tab:composition} are large
+and opposite in sign: \CompositionPP\ and \WithinPP\
+percentage points, net \DifferencePP. Why? With empty bases,
+the non-batter category is unusual and disproportionately
+contains events such as foul errors. With runners aboard it
+includes ordinary baserunning events. A broad type category
+does not define a homogeneous set of opportunities.
+The type of observed outcome can itself depend on whether
+an error occurred. Neither component is a causal contribution,
+nor should the negative within-type term be interpreted as
+protection conferred by a baserunner.
+
+\subsection{An alternative stratified comparison}
+
+For a stratum defined by season, outs and observed event type,
+let \(n,e\) count empty-base exposure and error events, and
+\(m,f\) count lone-first exposure and error events.
+On strata having positive exposure in both groups, the
+Mantel--Haenszel risk ratio is
+\[
+ \widehat{RR}_{MH}
+ =\frac{\sum f n/(n+m)}{\sum e m/(n+m)}.
+\]
+It is \MHratio\ in this study (\MHsupport\ supported strata;
+\MHmissing\ unsupported), versus the crude pooled ratio of
+\FirstRiskRatio. The stratified ratio is a different weighted
+summary, not a fraction of the risk difference explained by
+composition. No adjusted confidence interval or fitted binary
+regression model is reported here.
+
+\section{Sensitivity to dependence between games}
+\label{sec:dependence}
+
+The game-cluster covariance in the primary analysis permits
+dependence within games but not between games. Clustered-inference
+methods and their limitations are discussed in
+\cite{CameronMiller2015,MacKinnonNielsenWebb2023}. We investigate
+the central empty/first risk difference using alternative
+covariance specifications.
+
+Let \(u_g\) be the scalar game influence on the paired risk
+difference. In addition to the game covariance, group games
+by season, ordered home/away pair, park and consecutive dates.
+These schedule blocks approximate series; they are not official
+series identifiers. Sum influences within each block and apply
+the usual cluster-count correction.
+
+A further sensitivity estimate permits dependence whenever
+games share either franchise. Let \(U_c\) be the sum of game
+influences for games involving franchise \(c\), and \(U_{cd}\)
+the sum for the unordered franchise pair \(\{c,d\}\).
+An inclusion--exclusion covariance estimate is
+\[
+ \widehat V_{\mathrm{shared}}
+ =\sum_c U_c^2-\sum_{\{c,d\}} U_{cd}^2.
+\]
+Each pair of games sharing a franchise is counted once, rather
+than twice if both franchises agree. No small-cluster correction
+is applied. OAK and ATH are treated as one franchise for this
+diagnostic. The estimator need not be nonnegative; a negative
+value would not be clipped to create an interval.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/dependence.tex}
+\caption{Approximate normal intervals for the pooled difference
+in error probabilities between lone first and empty bases.}
+\label{tab:dependence}
+\end{table}
+The positive difference persists in the three specifications
+(Table~\ref{tab:dependence}). Omitting each franchise in turn
+gives differences ranging from \LeaveLow\ to \LeaveHigh\
+percentage points. These are influence diagnostics, not proof
+of independence or a definitive small-sample inference with
+only 30 franchises. The high-dimensional interaction test
+was not repeated under the shared-franchise covariance.
+The original Holm adjustment \cite{Holm1979} applies only to
+the three primary tests, not to these descriptive comparisons.
+\FloatBarrier
