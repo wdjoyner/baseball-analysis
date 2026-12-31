@@ -50,14 +50,26 @@ class RobustnessTests(unittest.TestCase):
         self.assertNotEqual(b["BAL202304020"],b["BAL202304040"])
 
     def test_re_bellman(self):
-        es={(s,TERMINAL,0):(2,4) for s in range(24)}
+        es={(s,TERMINAL,0):(2,4,0) for s in range(24)}
         fs={s:(2,4) for s in range(24)}
-        re=re_model(es,fs)
+        re,fitted,residual=re_model(es,fs)
         self.assertEqual(re[0],2)
         self.assertEqual(re[TERMINAL],0)
+        self.assertEqual(fitted[0],2)
+        self.assertEqual(residual[0],0)
         fs[0]=(2,5)
-        with self.assertRaisesRegex(ValueError,"Bellman"):
+        with self.assertRaisesRegex(ValueError,"Suffix"):
             re_model(es,fs)
+
+    def test_non_markov_observed_expectancy(self):
+        es={(s,TERMINAL,0):(2,4,0) for s in range(1,24)}
+        es[0,1,0]=(1,0,1)
+        fs={s:(2,4) for s in range(1,24)}
+        fs[0]=(1,1)
+        re,fitted,residual=re_model(es,fs)
+        self.assertEqual(re[0],1)
+        self.assertEqual(fitted[0],2)
+        self.assertEqual(residual[0],1)
 
     def test_cluster_contrast(self):
         counts={"BAL202304010":[10,1,10,2],"NYA202304020":[10,2,10,1],
