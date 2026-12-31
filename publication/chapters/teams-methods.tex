@@ -30,7 +30,18 @@ Table~\ref{tab:leaders} illustrates that different measures can
 favor different teams. An error total is affected by the number
 of defensive plays, while DER uses a different denominator
 and outcome. The rankings should be interpreted with those
-definitions in view. The machine-readable rankings also provide
+definitions in view. \begin{table}[htbp]
+\centering\small
+\input{generated/book/club-spread.tex}
+\caption{Range of actual-club error-event risks and Pearson correlation
+with DER, computed separately across 30 clubs in each season.}
+\label{tab:club-spread}
+\end{table}
+Table~\ref{tab:club-spread} quantifies the spread. The correlations
+are negative in three seasons and slightly positive in one; recorded
+errors and DER are not interchangeable measures. These are descriptive
+cross-club correlations, not independent-team inferential tests or
+causal estimates. The machine-readable rankings also provide
 signed standardized scores relative to the unweighted mean and
 population standard deviation across the 30 clubs.
 
@@ -97,7 +108,7 @@ for this workflow, but Chadwick remains an external dependency.
 \centering
 \begin{tikzpicture}[>=Latex,box/.style={draw,rounded corners,align=center,minimum height=9mm,fill=blue!4}]
 \node[box] (data) at (0,0) {Retrosheet events};
-\node[box] (logs) at (5.3,0) {Retrosheet game logs};
+\node[box] (logs) at (5.3,0) {Retrosheet\\game logs};
 \node[box] (py) at (-2,-1.8) {Python state\\engine};
 \node[box] (cw) at (2,-1.8) {Chadwick\\event parser};
 \node[box] (check) at (0,-3.5) {Play-level parity};
@@ -120,13 +131,13 @@ parser comparison is not independent official scoring.}
 \label{fig:pipeline}
 \end{figure}
 
-The M1 gate compares every play's pre-state, post-state, run
+The play-level validation compares every play's pre-state, post-state, run
 increment, half-inning reset and final score against Chadwick.
 The exporter checks game-level scoring and error totals against
-the game logs. The M2 season aggregation independently verifies
+the game logs. The season aggregation independently verifies
 the error events and state/position totals, and checks batting
-components used for DER against game logs. M2c aggregates by
-game and state for the covariance computations. M4b re-extracts
+components used for DER against game logs. The comparative analysis aggregates by
+game and state for the covariance computations. The transition analysis re-extracts
 event types and successor states, checks suffix runs and solves
 the fitted Markov system. Figure~\ref{fig:pipeline} separates
 these roles.
@@ -163,14 +174,14 @@ python3 robustness_stats.py extract 2026 data/2026/events \
 
 Repeat for the other seasons, then combine the season tables,
 analyze the game clusters and calculate the robustness results
-using the documented commands in the repository's M2B, M2C
-and M4B reports. Use fresh output directories. The GitHub
+using the documented commands in the repository's season database, comparative analysis
+and run-expectancy reports. Use fresh output directories. The GitHub
 Actions workflows automate those steps and retain output
 manifests and source hashes.
 
 \section{Building the publication}
 
-After retrieving successful M2c and M4b artifacts, unpack
+After retrieving the successful comparative-analysis and run-expectancy artifacts, unpack
 them into separate directories (here named \texttt{m2c} and
 \texttt{m4b}). From the repository root:
 {\small
@@ -183,7 +194,7 @@ pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 \end{verbatim}
 }
-The book generator verifies the two input databases match,
+The book generator verifies the two input season databases match,
 checks manifests and data hashes, and independently checks
 the completed-half-inning counts and arrival examples.
 It calls the existing M3 generator for the original statistical
