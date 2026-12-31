@@ -80,3 +80,7 @@ full high-dimensional dyadic test is claimed. Those limitations
 are explicit in the manuscript. The original historical PDF and
 M0–M4b statistical algorithms are unchanged. M4e is the independent
 mathematical, computational and editorial review.
+
+## Verified build and inspection
+
+Successful [workflow run 52993693793](https://github.com/wdjoyner/baseball-analysis/actions/runs/52993693793) at commit `73450f992d4534e590f2038bfcf0b26e426cccd6` passed all 52 regression tests, all generator provenance and path checks, and three LaTeX passes for each of four PDFs (37-page main volume, 129-page indexed supplement, 16-page M3 chapter and 126-page M3 supplement). No overfull boxes, duplicate destinations or undefined references/citations were reported by the final build gate. The full [artifact](https://github.com/wdjoyner/baseball-analysis/actions/runs/52993693793/artifacts/18340264362) includes generated source and logs. The main volume and revised supplement were also regenerated/compiled locally and representative rendered pages inspected. The supplement's 120 index links were independently checked to target 120 distinct club-season pages. The main volume is more compact than the planning estimate; no padding was added. Independent full-manuscript review remains M4e.
