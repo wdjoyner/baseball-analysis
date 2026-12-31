@@ -9,10 +9,15 @@ occurs, and how often an error occurs when the game is in that state.
 
 We use Retrosheet regular-season data for \StudyYears:
 \StudyGames\ games, \StudyPlays\ plays, \StudyErrorPlays\ error-containing
-plays, and \StudyErrors\ individual charged errors. A play is a non-NP
-event emitted by Chadwick. It need not be a plate appearance.
-A play with two charged errors counts once as an error play, and twice
-when counting individual errors.
+plays, and \StudyErrors\ individual charged errors. A play is an event emitted by
+Chadwick, the Retrosheet event-file parser
+(\url{https://chadwick.readthedocs.io/}), excluding NP (no-play)
+records used, for example, to mark substitutions. A play need not be
+a plate appearance. A play with two charged errors counts once as an
+error play, and twice when counting individual errors.
+Table~\ref{tab:league-totals} gives the season totals. Game counts match
+the separately published Retrosheet regular-season game logs; a season
+need not contain exactly 2,430 completed games.
 
 \begin{table}[htbp]
 \centering\small
@@ -26,15 +31,19 @@ The defensive efficiency ratio (DER) used here is
 \[
 1-\frac{H+ROE-HR}{PA-BB-SO-HBP-HR}.
 \]
-Here $ROE$ counts primary reach-on-error events, not every play
-containing an error. The denominator includes interference through
-$PA$. Other implementations of DER may use different conventions.
+Here $H$ denotes hits, $HR$ home runs, $PA$ plate appearances,
+$BB$ walks (including intentional walks), $SO$ strikeouts, and
+$HBP$ hit-by-pitch events. $ROE$ counts primary reach-on-error events,
+not every play containing an error. Catcher's interference is included
+in $PA$ but not $ROE$. Other implementations of DER may use different
+conventions.
 
 \section{The base-out state space}
 
 Let $\mathcal S=\{0,1,2\}\times\{0,1\}^3$ be the set of 24 pre-play
 base-out states. We write $s=(o,b_1,b_2,b_3)$, with $o$ the number of
-outs and $b_i=1$ if base $i$ is occupied.
+outs and $b_i=1$ if base $i$ is occupied. Figure~\ref{fig:base-state}
+illustrates the state $(1,1,0,0)$.
 
 \begin{figure}[htbp]
 \centering
@@ -52,20 +61,21 @@ outs and $b_i=1$ if base $i$ is occupied.
 \draw[gray] (3.9,.8) circle (2.5pt);
 \end{tikzpicture}
 \caption{A base-out state. Occupied bases are shaded. There are eight
-base configurations and three possible out counts.}
+base configurations and three possible out counts; the filled and
+unfilled dots below the state label indicate the out count.}
 \label{fig:base-state}
 \end{figure}
 
-Let $N_s$ be the number of plays starting in state $s$ and $E_s$ the
-number containing at least one error. Write $N=\sum_s N_s$ and
-$E=\sum_s E_s$. Then
+Let $S$ be the pre-play state and $\mathcal E$ the event that a play
+contains at least one error. Let $N_s$ count plays starting in state
+$s$ and $E_s$ count those containing at least one error. Write
+$N=\sum_s N_s$ and $E=\sum_s E_s$. Then
 \[
  \widehat P(S=s)=\frac{N_s}{N},\qquad
  \widehat P(S=s\mid\mathcal E)=\frac{E_s}{E},\qquad
  \widehat p_s=\frac{E_s}{N_s}.
 \]
-The event $\mathcal E$ means that a play contains at least one error,
-and $\widehat p_s=\widehat P(\mathcal E\mid S=s)$.
+In particular, $\widehat p_s=\widehat P(\mathcal E\mid S=s)$.
 Bayes' formula explains the relationship:
 \[
  \widehat P(\mathcal E\mid S=s)=
@@ -80,7 +90,8 @@ error counts alone are therefore not a test of equal risk.
 
 The original Uniformity Hypothesis concerns exposure: empty bases occur
 more than twice as often as a lone runner on first, pooling all out
-counts. This descriptive assertion is \ExposureConclusion.
+counts. Table~\ref{tab:empty-first} gives the exposure ratios and risks.
+This descriptive assertion is \ExposureConclusion.
 The pooled exposure ratio is \ExposureRatio, with an approximate
 95\% interval of \ExposureInterval.
 
@@ -98,6 +109,11 @@ The pooled error probability is \EmptyRisk\ with empty bases and
 times the former. Their difference is \FirstRiskDifference\ percentage
 points, with a pointwise 95\% interval of \FirstRiskInterval.
 This answers a different question from the exposure hypothesis.
+Figure~\ref{fig:risk-trends} compares the risks across seasons.
+Runners on base create opportunities for pickoff attempts, stolen-base
+throws, force plays and double-play attempts. These are plausible
+contributors to state dependence, not mechanisms established by this
+comparison.
 
 \begin{figure}[htbp]
 \centering
@@ -119,20 +135,40 @@ counts in state $s$. The ratio estimate and its game influence
 contribution are
 \[
  \widehat p_s=\frac{\sum_g E_{gs}}{\sum_g N_{gs}},\qquad
- u_{gs}=\frac{E_{gs}-\widehat p_sN_{gs}}{\sum_g N_{gs}}.
+ u_{gs}=\frac{E_{gs}-\widehat p_sN_{gs}}{N_s}.
 \]
-For $G$ games, the estimated covariance matrix is
+Define the column vectors $\widehat p=(\widehat p_s)_{s\in\mathcal S}$
+and $u_g=(u_{gs})_{s\in\mathcal S}$. Since
+$\sum_{g=1}^G u_{gs}=0$ for every $s$, no additional centering is
+needed in the game-cluster covariance estimator
 \[
- \widehat V=\frac{G}{G-1}\sum_{g=1}^{G}u_g u_g^{\mathsf T}.
+ \widehat V=\frac{G}{G-1}\sum_{g=1}^{G}u_g u_g^\top.
 \]
-The estimated variance of a linear contrast $w^{\mathsf T}\widehat p$
-is $w^{\mathsf T}\widehat Vw$. For a vector of independent linear
-restrictions with estimated difference vector $d$ and covariance
-matrix $V_d$, the Wald statistic is $W=d^{\mathsf T}V_d^{-1}d$.
-Under the null and suitable asymptotic conditions it has a
-chi-square reference distribution with $\dim(d)$ degrees of freedom.
-The code uses a Cholesky solve and reports a singular covariance as
-an error rather than silently reducing the degrees of freedom.
+The estimated variance of a linear contrast $w^\top\widehat p$
+is $w^\top\widehat Vw$. For linearly independent homogeneous
+restrictions $C p=0$, let
+\[
+ d=C\widehat p,\qquad \widehat V_d=C\widehat V C^\top,\qquad
+ W=d^\top\widehat V_d^{-1}d.
+\]
+The contrasts themselves may be statistically correlated.
+Under the null and suitable asymptotic conditions, $W$ has an
+asymptotic chi-square distribution with $\operatorname{rank}(C)$
+degrees of freedom. For a nonsingular change of contrast basis
+$A$, $d$ becomes $Ad$ and $\widehat V_d$ becomes
+$A\widehat V_d A^\top$; the Wald statistic is unchanged.
+Thus changing the reference state or season does not change the
+corresponding full-rank omnibus test. The code uses a Cholesky solve
+and reports singular covariance as an error rather than silently
+reducing the degrees of freedom.
+
+The other intervals use the same ratio-estimator linearization:
+for a ratio $\widehat r=\sum_g a_g/\sum_g b_g$, the game contribution
+is $(a_g-\widehat r b_g)/\sum_h b_h$. This includes the exposure
+ratio, the paired empty/first risk difference, and the scoring
+comparison with fixed pooled weights. Their covariance within games
+is retained when forming differences. Pointwise intervals use
+the estimate plus or minus $1.96$ estimated standard errors.
 
 \section{Do the 24 states have equal risk?}
 
@@ -145,13 +181,22 @@ cell is also labelled numerically.}
 \label{fig:state-heatmap}
 \end{figure}
 
+Figure~\ref{fig:state-heatmap} displays the pooled risks, and
+Table~\ref{tab:all-states} gives the underlying counts and intervals.
 We test equality of the 24 conditional probabilities using 23
 contrasts against the zero-out, empty-base state. The null is
-\StateConclusion\ at the 5\% level (Holm-adjusted $p$-value \StateP).
+\StateConclusion\ at the 5\% level (nominal asymptotic Holm-adjusted
+$p$-value \StateP; see Section~\ref{sec:season-comparison} and
+Table~\ref{tab:primary-tests}).
 An exploratory sensitivity analysis restricts both numerator and
-denominator to batter events; its unadjusted $p$-value is \BatterP.
-This restriction removes runner-only events, but does not control
-for the difficulty or type of fielding opportunity.
+denominator to batter events (events resolving the batter's turn,
+rather than runner-only events such as steals or pickoffs); its
+nominal unadjusted $p$-value is \BatterP.
+Such extreme chi-square tails are numerical reference probabilities,
+not claims of literal calibration to hundreds of decimal orders.
+The restriction does not control for difficulty or type of fielding
+opportunity. With two outs, for example, there is no need to complete
+a double play to end the inning.
 
 \begin{table}[p]
 \centering\small
@@ -162,7 +207,9 @@ confidence statements about the highest and lowest population risks.}
 \label{tab:all-states}
 \end{table}
 
+\FloatBarrier
 \section{Comparing seasons fairly}
+\label{sec:season-comparison}
 
 A season's crude error rate is a weighted average of its state risks,
 using that season's exposure weights. To remove changes in state
@@ -190,12 +237,28 @@ The standardized estimates have pointwise 95\% intervals.}
 \label{fig:standardized}
 \end{figure}
 
-The three primary tests were chosen before inspecting their outcomes:
-equality of pooled state risks, equality of standardized season
-risks, and equality across seasons of the 23 additive risk contrasts
-against the reference state. The latter permits an additive season
-effect but tests for changes in the pattern of state differences.
-We apply Holm's procedure across the three tests.
+Table~\ref{tab:standardized} and Figure~\ref{fig:standardized}
+compare crude and standardized rates. The largest absolute difference
+between these estimates is \MaxStandardizationGap\ percentage points
+in these seasons.
+
+Let $s_0=(0,0,0,0)$, let $y_0=\ReferenceYear$ be the reference
+season, and use $p_s$ for pooled state risks. The three primary null
+hypotheses are
+\begin{align*}
+ H_1 &: p_s=p_{s_0} &&(s\ne s_0),\\
+ H_2 &: p_y^*=p_{y_0}^* &&(y\ne y_0),\\
+ H_3 &: p_{ys}-p_{ys_0}=p_{y_0s}-p_{y_0s_0}
+       &&(y\ne y_0,\ s\ne s_0).
+\end{align*}
+For $K$ seasons, the respective degrees of freedom are $23$, $K-1$
+and $23(K-1)$, here 23, \SeasonDF\ and \InteractionDF.
+The last null allows an additive season effect but tests for changes
+in additive risk differences, not multiplicative risk or odds ratios.
+The tests were specified before computing their outcomes, without
+formal external preregistration. We apply Holm's step-down adjustment
+across the three tests to control the familywise error rate.
+Table~\ref{tab:primary-tests} reports the nominal asymptotic tests.
 
 \begin{table}[htbp]
 \centering\small
@@ -229,22 +292,36 @@ The intervals are for the difference, in percentage points.}
 \label{tab:scoring}
 \end{table}
 
-The pooled standardized scoring probabilities are \ErrorScore\ on
-error plays and \NonerrorScore\ on non-error plays. Their difference
-is \ScoreDifference\ percentage points (95\% interval
-\ScoreInterval). These are observational associations, not causal
-estimates of runs attributable to an error.
+Table~\ref{tab:scoring} reports the standardized scoring probabilities.
+The pooled values are \ErrorScore\ on error plays and \NonerrorScore\
+on non-error plays. Their difference is \ScoreDifference\ percentage
+points (95\% interval \ScoreInterval). These are observational
+associations, not causal estimates of scoring attributable to an error.
+Error plays tend to involve balls in play or active baserunning, while
+non-error plays include many strikeouts and walks. Standardization
+does not adjust for this difference in event mix. The crude scoring
+probability on error plays is \CrudeErrorScore; the common weights
+give \EmptyExposureShare\ to bases-empty plays, where scoring is
+less frequent, helping explain the difference from the standardized
+estimate.
 
 \section{Limitations and reproducibility}
 
 The analysis is exploratory, not a prospectively registered study.
 Normal intervals are pointwise rather than simultaneous.
+The smallest observed season-state error count is \MinStateErrors.
 Small cell counts and the high-dimensional interaction test warrant
-further sensitivity work. Repeated teams, series, scorers and season
+further sensitivity work. A zero-error cell can yield a zero empirical
+risk when exposure is positive, but its conditional error-play scoring
+probability is undefined. The current analysis stops if any required
+denominator is zero or a Wald covariance is singular; it does not
+impute a probability or silently omit a state. Repeated teams, series, scorers and season
 conditions can create dependence between games that the game-cluster
 covariance does not address. The error risks are per event,
-not per fielding opportunity or individual fielder. The data do not
-by themselves establish novelty in the sabermetric literature.
+not per fielding opportunity or individual fielder. This chapter
+addresses the original book's questions using the specified event
+population and does not attempt a comprehensive review of prior
+sabermetric research.
 
 The Python programs \texttt{export\_errors.py},
 \texttt{season\_stats.py}, \texttt{comparative\_stats.py}, and
@@ -252,7 +329,8 @@ The Python programs \texttt{export\_errors.py},
 figures from validated data. The pipeline checks game-level runs and
 charged errors against the game logs and checks the Python state engine
 against Chadwick, then verifies hashes and aggregate consistency.
-The historical 2023 report is preserved separately.
+The source code, validation records, and original 2023 edition
+are available at \url{https://github.com/wdjoyner/baseball-analysis}.
 
 \medskip
 \noindent The information used here was obtained free of charge from
