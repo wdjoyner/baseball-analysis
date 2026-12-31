@@ -50,9 +50,14 @@ groundouts, flyouts and strikeouts. The author reports variation in both
 the composition of those events and their error rates. His reach-on-error
 definition deliberately includes some events not officially classified as
 errors; the state analysis excludes sacrifice bunts and failed fielder's
-choices. The broader career analysis covers players from 1960–2004;
-we should check table-specific coverage before treating that interval
-as the exact exposure period of every displayed result.
+choices. The author's fuller Retrosheet version explicitly identifies the
+1960–2004 study interval and acknowledges incomplete historical coverage;
+it includes both the original and restricted 24-state tables:
+https://www.retrosheet.org/Research/RuaneT/error_art.htm
+The restricted table excludes sacrifice hits and unsuccessful choices
+without an error; its remaining groundout rate variation is substantial.
+The exact event classification would still need reconstruction for a
+strict replication.
 
 This is the closest published antecedent. It is not an analysis of
 our all-event charged-error indicator. Our batter-event sensitivity
@@ -150,7 +155,7 @@ reach-on-error, interference and balls-in-play conventions.
 Do not infer that a team with few errors necessarily has strong range.
 
 Dan M. Kahan, "Fielding before and after baseball's great
-transformation" (2025), DOI: 10.1177/22150218251349133.
+transformation", Journal of Sports Analytics 11 (2025), DOI: 10.1177/22150218251349133.
 https://doi.org/10.1177/22150218251349133
 
 The article studies long-run team-level relationships among fielding,
