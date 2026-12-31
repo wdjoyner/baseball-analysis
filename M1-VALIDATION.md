@@ -21,7 +21,7 @@ definitions of the paper are made here.
    published Retrosheet game log. Game logs are an additional reference,
    not an independent scoring authority outside Retrosheet.
 
-The GitHub Actions workflow runs the unit tests on Python 3.9, 3.12 and
+The GitHub Actions workflow runs the unit tests on Python 3.12, 3.13 and
 3.14 and the four full-season jobs (2023–2026) on Python 3.12.
 It records the upstream Chadwick commit and SHA-256 hashes of the source
 archives. Chadwick is built from its current upstream branch, so exact
@@ -66,3 +66,40 @@ Choose a fresh output directory for repeat exports.
 The authoring container has no network access or Chadwick executables.
 Actual season-run results must come from the Actions logs or a local run.
 The acceptance criteria are not yet certified as satisfied at submission.
+
+
+## M1.1 — December 2026 grammar and CI correction
+
+PR #2's run 52960504410 passed the Python 3.12/3.14 unit jobs and
+the complete 2023–2025 season jobs. Python 3.9 failed at setup because
+the Ubuntu 26.04 runner does not provide it. CI now uses 3.12–3.14;
+this does not imply that the source is incompatible with older Python.
+
+The 2026 exporter passed its game-log comparison (2429 games, 190100
+plays, 2466 error plays), but the Python state engine disagreed in
+two games:
+
+| Game | Play | Event |
+|---|---:|---|
+| MIL202606270 | 20 | `K+SB2/DP.1X3(CS3(265))` |
+| SEA202605180 | 2 | `W.1X3(CS3(15))` |
+
+Retrosheet introduced nested stolen-base and caught-stealing advance
+modifiers in its fall 2026 release:
+https://www.retrosheet.org/fall2026release.html .
+The updated event-file specification even uses the Seattle play as
+an example: https://www.retrosheet.org/eventfile.htm .
+
+The explicit advance identifies the runner by its original base.
+The nested CS modifier provides fielding credits, not a new runner
+identity. M1.1 extracts these credits and sends them through the
+existing advance-credit logic. Successful SB modifiers do not alter
+the already explicit advance. The fix is independent of game or season.
+
+Six regression tests cover the two reported events, successful stolen
+base advancement, caught stealing at home, an error in a nested
+credit, and the unchanged older syntax. The complete four-season
+validation gate is unchanged; no mismatch is waived.
+
+Prior run: https://github.com/wdjoyner/baseball-analysis/actions/runs/52960504410 .
+M1.1 is not accepted until the new run passes all seven jobs.

@@ -241,6 +241,14 @@ def parse_retrosheet_event(event_text):
             else:
                 adv[base_from] = 0
             for g in groups:
+                # Retrosheet's fall 2026 grammar allows caught-stealing
+                # credits inside an advance, e.g. 1X3(CS3(15)).
+                # Unwrap only the nested credit, not the runner identity:
+                # the explicit advance's source (1 here) is authoritative.
+                # SB3 is just a scoring modifier on a successful advance.
+                caught = re.fullmatch(r"CS[23H4]\((.+)\)", g)
+                if caught:
+                    g = caught.group(1)
                 if len(g) > 0 and (g[0].isdigit() or g[0] == "E"):
                     credit, has_error, j = _fielding_credit(g, 0)
                     if has_error and not safe:
