@@ -6,7 +6,7 @@ import csv
 import hashlib
 import json
 import math
-import re
+import re as regex
 from pathlib import Path
 
 if __package__:
@@ -44,7 +44,7 @@ def build(m2,m4,out):
               "out_type_analogue.csv","leave_franchise_out.csv"}
     require(required<=set(rm["output_sha256"]),"Missing M4b output hashes")
     for name,digest in rm["output_sha256"].items():
-        require(re.fullmatch(r"[a-z_0-9]+\.csv",name) is not None and
+        require(regex.fullmatch(r"[a-z_0-9]+\.csv",name) is not None and
                 sha(m4/"robustness"/name)==digest,f"M4b input hash mismatch: {name}")
     require(sha(m2/"database/manifest.json")==sha(m4/"database/manifest.json"),
             "M2c and M4b season database provenance differs")
