@@ -90,7 +90,10 @@ batting side (0 visiting, 1 home).
 \end{definition}
 
 This is the original edition's eight-coordinate representation
-\cite{Joyner2024}. For example, \(x=(2,1,1,1,3,4,5,0)\)
+\cite{Joyner2024}. For example,
+\[
+ x=(2,1,1,1,3,4,5,0)
+\]
 describes two outs and loaded bases in the third inning,
 with the visitors batting and trailing 4--5. The possible
 tuples form a countable set, since innings and scores are
@@ -115,6 +118,11 @@ zero balls and zero strikes. Neither representation specifies
 the identities of the players, the batting-order position,
 or the entire history. Even the extended state is a summary,
 not automatically a sufficient state for a Markov model.
+For example, the extended pre-play state of the foul-error
+record discussed later in this chapter is
+\[
+ \widetilde x=(0,0,0,0,1,0,0,1,3,1).
+\]
 
 \section{Events, transitions and the two-team model}
 
@@ -125,9 +133,8 @@ result after applying outs, runs and runner advances. For a
 third-out event we distinguish the terminal result, with
 three outs, from the reset state of the next half-inning.
 A state transition is the ordered pair of pre-play state and
-successor state, under a specified convention. The first edition
-used post-play notation; here the transition caused by event
-\(e_n\) is indexed by its own pre-play and post-play states. Within a
+successor state, under a specified convention. The transition caused by event \(e_n\) is indexed by its
+own pre-play and post-play states. Within a
 half-inning, consecutive analytical events share the same
 base-out boundary state, except where an explicit rule or
 record changes it; the parser accounts for such adjustments.
@@ -268,8 +275,7 @@ Here $b'_j$ describes the bases after the play, $\Delta o$ is the
 number of outs recorded on it, and $r$ is the number of runs scored.
 For example, a two-run double with runners on second and third gives
 $2+1=1+0+2$. This is the Conservation of Runners Law of the first edition,
-written using pre- and post-play states rather than consecutive
-post-play records. It requires the stated accounting assumptions;
+expressed in pre- and post-play states. It requires the stated accounting assumptions;
 it is not a universal equation for raw records. A non-batter
 event can remove a runner without introducing a batter. At the
 third out remaining runners are abandoned and the next half-inning
@@ -377,11 +383,13 @@ Humphreys's regression-based estimate of defensive run
 value from conventional fielding and related statistics.
 \item[SDI (SABR Defensive Index).] A composite defensive
 measure developed by the Society for American Baseball
-Research. Its original 2013 construction combined DRS,
-UZR and RED (zone measures) with DRA and Total Zone.
-SABR has subsequently incorporated other data sources.
-The original component list is a historical description,
-not a claim about the current proprietary weighting.
+Research. SABR's November 22, 2013 calculation announcement assigns
+70\% of the index to DRS, UZR and RED as a group, and 30\%
+to DRA and Total Zone as a group. SABR's earlier 2013 results
+page instead groups Total Zone with DRS and UZR, and RED
+with DRA \cite{SABRSDIResults2013}. We report the dated
+calculation announcement, noting the discrepancy in the
+historical descriptions. Neither is a claim about current weights.
 \end{description}
 
 See SABR's descriptions of SDI and its historical components
