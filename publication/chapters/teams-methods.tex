@@ -183,7 +183,11 @@ manifests and source hashes.
 
 After retrieving the successful comparative-analysis and run-expectancy artifacts, unpack
 them into separate directories (here named \texttt{m2c} and
-\texttt{m4b}). From the repository root:
+\texttt{m4b}). The first must contain \texttt{database/},
+\texttt{comparisons/}, and \texttt{results/}; the second must contain
+\texttt{database/}, \texttt{statistics/}, \texttt{robustness/}, and
+\texttt{robustness-input/}, as produced by the workflows. From the
+repository root:
 {\small
 \begin{verbatim}
 python3 publication/generate_book.py m2c m4b publication/generated
@@ -218,3 +222,21 @@ discussed in Chapter~\ref{ch:error-statistics}. The Markov fit
 is in-sample and the run-expectancy population excludes incomplete
 and extra-inning halves. Independent referee feedback has informed the exposition and
 checks; the limitations of the data and inference remain.
+
+\section{Summary and open questions}
+The four-season analysis supports the original exposure hypothesis
+and a substantial association between base-out states and error
+risk. The association persists when we restrict to batter or contact
+events. Its interpretation depends on the event denominator and
+scoring conventions. Direct standardization and dependence
+diagnostics describe its robustness, not causal mechanisms.
+
+Run expectancy adds a different dimension: error-labeled transitions
+can increase future scoring opportunities without an immediate run.
+The flow identity is exact for the fitted chain even when actual
+game histories need not be Markovian. A promising next step is to
+compare richer state representations on held-out games. Better
+calibration of the season-interaction test, more complete dependence
+models, and opportunity-adjusted fielding comparisons also remain
+open. These are research questions, not claims already established
+by the present manuscript.
