@@ -54,16 +54,19 @@ jobs:
       - name: Compile and check
         working-directory: publication
         run: |
+          failed=0
           for name in book book-team-supplement statistics-chapter team-tables; do
             for pass in 1 2 3; do
               pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "$name.tex" > "$name-pass-$pass.txt" || { tail -100 "$name-pass-$pass.txt"; exit 1; }
             done
             pdfinfo "$name.pdf"
-            if grep -E 'Overfull \\hbox|Overfull \\vbox|undefined references|undefined citations|Citation .* undefined|Undefined control sequence|destination with the same identifier' "$name.log"; then
-              exit 1
+            if grep -B 4 -A 5 -E 'Overfull \\hbox|Overfull \\vbox|undefined references|undefined citations|Citation .* undefined|Undefined control sequence|destination with the same identifier' "$name.log"; then
+              failed=1
             fi
           done
+          exit "$failed"
       - name: Preserve manuscript and source
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: m4d-manuscript
