@@ -1,0 +1,21 @@
+\documentclass[11pt,oneside]{book}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs}
+\input{generated/macros.tex}
+\title{MLB Fielding Errors\\\large Team tables, \StudyYears}
+\author{David Joyner}
+\date{Supplement to the revised edition}
+\begin{document}
+\maketitle
+\chapter{Actual defending clubs}
+\noindent Home and away are splits of each club's own defense.
+E denotes individual charged errors.
+\input{generated/team-index.tex}
+\chapter{Designated home-game tables}
+\noindent Each visitor column pools all opponents in the named club's
+designated home games. E plays are plays containing at least one
+error. All base-out states refer to the start of the play.
+\clearpage
+\input{generated/all-team-tables.tex}
+\end{document}
