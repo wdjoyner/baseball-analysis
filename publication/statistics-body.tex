@@ -1,0 +1,260 @@
+\chapter{The mathematics of fielding errors}
+\label{ch:error-statistics}
+
+\section{Two questions about uniformity}
+
+In the first edition of this book, we asked whether errors occur uniformly
+across game states. There are two separate questions: how often a state
+occurs, and how often an error occurs when the game is in that state.
+
+We use Retrosheet regular-season data for \StudyYears:
+\StudyGames\ games, \StudyPlays\ plays, \StudyErrorPlays\ error-containing
+plays, and \StudyErrors\ individual charged errors. A play is a non-NP
+event emitted by Chadwick. It need not be a plate appearance.
+A play with two charged errors counts once as an error play, and twice
+when counting individual errors.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/league.tex}
+\caption{League totals. Runs on E are actual runs on error plays, not
+necessarily runs caused by errors.}
+\label{tab:league-totals}
+\end{table}
+
+The defensive efficiency ratio (DER) used here is
+\[
+1-\frac{H+ROE-HR}{PA-BB-SO-HBP-HR}.
+\]
+Here $ROE$ counts primary reach-on-error events, not every play
+containing an error. The denominator includes interference through
+$PA$. Other implementations of DER may use different conventions.
+
+\section{The base-out state space}
+
+Let $\mathcal S=\{0,1,2\}\times\{0,1\}^3$ be the set of 24 pre-play
+base-out states. We write $s=(o,b_1,b_2,b_3)$, with $o$ the number of
+outs and $b_i=1$ if base $i$ is occupied.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\draw[thick,green!45!black,fill=green!7] (0,0)--(1.5,1.5)--(0,3)--(-1.5,1.5)--cycle;
+\node[diamond,draw,fill=orange!80,minimum size=7mm,inner sep=0pt] at (1.5,1.5) {};
+\node[diamond,draw,fill=white,minimum size=7mm,inner sep=0pt] at (0,3) {};
+\node[diamond,draw,fill=white,minimum size=7mm,inner sep=0pt] at (-1.5,1.5) {};
+\node[below] at (0,-.13) {Home};
+\node[right=4mm] at (1.5,1.5) {First};
+\node[above=3mm] at (0,3) {Second};
+\node[left=4mm] at (-1.5,1.5) {Third};
+\node[align=left,anchor=west] at (3.5,2.05) {State $(1,1,0,0)$\\[3pt]One out\\Runner on first};
+\fill[orange!80] (3.6,.8) circle (2.5pt);
+\draw[gray] (3.9,.8) circle (2.5pt);
+\end{tikzpicture}
+\caption{A base-out state. Occupied bases are shaded. There are eight
+base configurations and three possible out counts.}
+\label{fig:base-state}
+\end{figure}
+
+Let $N_s$ be the number of plays starting in state $s$ and $E_s$ the
+number containing at least one error. Write $N=\sum_s N_s$ and
+$E=\sum_s E_s$. Then
+\[
+ \widehat P(S=s)=\frac{N_s}{N},\qquad
+ \widehat P(S=s\mid\mathcal E)=\frac{E_s}{E},\qquad
+ \widehat p_s=\frac{E_s}{N_s}.
+\]
+The event $\mathcal E$ means that a play contains at least one error,
+and $\widehat p_s=\widehat P(\mathcal E\mid S=s)$.
+Bayes' formula explains the relationship:
+\[
+ \widehat P(\mathcal E\mid S=s)=
+ \frac{\widehat P(S=s\mid\mathcal E)\widehat P(\mathcal E)}
+ {\widehat P(S=s)}.
+\]
+Under equal conditional error probabilities, the distribution of states
+among error plays would match the distribution among all plays. Raw
+error counts alone are therefore not a test of equal risk.
+
+\section{Empty bases and a lone runner on first}
+
+The original Uniformity Hypothesis concerns exposure: empty bases occur
+more than twice as often as a lone runner on first, pooling all out
+counts. This descriptive assertion is \ExposureConclusion.
+The pooled exposure ratio is \ExposureRatio, with an approximate
+95\% interval of \ExposureInterval.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/exposure.tex}
+\caption{Exposure ratios and error risks, pooling the out counts.
+The difference is the lone-first risk minus the empty-base risk,
+in percentage points (pp).}
+\label{tab:empty-first}
+\end{table}
+
+The pooled error probability is \EmptyRisk\ with empty bases and
+\FirstRisk\ with a lone runner on first. The latter is \FirstRiskRatio\
+times the former. Their difference is \FirstRiskDifference\ percentage
+points, with a pointwise 95\% interval of \FirstRiskInterval.
+This answers a different question from the exposure hypothesis.
+
+\begin{figure}[htbp]
+\centering
+\input{generated/risk-trends.tex}
+\caption{Empirical error risks by season. Vertical intervals are
+pointwise 95\% game-clustered normal intervals.}
+\label{fig:risk-trends}
+\end{figure}
+
+\section{How the uncertainty is calculated}
+
+The season totals are known finite-population quantities. For
+statistical comparisons, we consider a hypothetical sampling process
+in which games are independent clusters. Plays in a game need
+not be independent.
+
+For game $g$ let $N_{gs}$ and $E_{gs}$ denote the exposure and error
+counts in state $s$. The ratio estimate and its game influence
+contribution are
+\[
+ \widehat p_s=\frac{\sum_g E_{gs}}{\sum_g N_{gs}},\qquad
+ u_{gs}=\frac{E_{gs}-\widehat p_sN_{gs}}{\sum_g N_{gs}}.
+\]
+For $G$ games, the estimated covariance matrix is
+\[
+ \widehat V=\frac{G}{G-1}\sum_{g=1}^{G}u_g u_g^{\mathsf T}.
+\]
+The estimated variance of a linear contrast $w^{\mathsf T}\widehat p$
+is $w^{\mathsf T}\widehat Vw$. For a vector of independent linear
+restrictions with estimated difference vector $d$ and covariance
+matrix $V_d$, the Wald statistic is $W=d^{\mathsf T}V_d^{-1}d$.
+Under the null and suitable asymptotic conditions it has a
+chi-square reference distribution with $\dim(d)$ degrees of freedom.
+The code uses a Cholesky solve and reports a singular covariance as
+an error rather than silently reducing the degrees of freedom.
+
+\section{Do the 24 states have equal risk?}
+
+\begin{figure}[htbp]
+\centering
+\input{generated/state-heatmap.tex}
+\caption{Pooled probability of an error play in each pre-play base-out
+state. Darker cells indicate higher observed probabilities; every
+cell is also labelled numerically.}
+\label{fig:state-heatmap}
+\end{figure}
+
+We test equality of the 24 conditional probabilities using 23
+contrasts against the zero-out, empty-base state. The null is
+\StateConclusion\ at the 5\% level (Holm-adjusted $p$-value \StateP).
+An exploratory sensitivity analysis restricts both numerator and
+denominator to batter events; its unadjusted $p$-value is \BatterP.
+This restriction removes runner-only events, but does not control
+for the difficulty or type of fielding opportunity.
+
+\begin{table}[p]
+\centering\small
+\input{generated/states.tex}
+\caption{Pooled error risks in all 24 states, with pointwise 95\%
+game-clustered intervals. Observed extrema are not simultaneous
+confidence statements about the highest and lowest population risks.}
+\label{tab:all-states}
+\end{table}
+
+\section{Comparing seasons fairly}
+
+A season's crude error rate is a weighted average of its state risks,
+using that season's exposure weights. To remove changes in state
+composition, define
+\[
+ w_s=\frac{\sum_y N_{ys}}{\sum_{y,t}N_{yt}},
+ \qquad \widehat p_y^{\,*}=\sum_s w_s\widehat p_{ys}.
+\]
+Here $y$ indexes seasons. All seasons now use the same reference
+distribution. The weights are held fixed at their observed pooled values
+for the uncertainty calculations.
+
+\begin{table}[htbp]
+\centering
+\input{generated/standardized.tex}
+\caption{Crude and state-standardized season error risks. Intervals
+refer to the standardized estimates.}
+\label{tab:standardized}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\input{generated/standardized-trend.tex}
+\caption{Season error rates before and after direct standardization.
+The standardized estimates have pointwise 95\% intervals.}
+\label{fig:standardized}
+\end{figure}
+
+The three primary tests were chosen before inspecting their outcomes:
+equality of pooled state risks, equality of standardized season
+risks, and equality across seasons of the 23 additive risk contrasts
+against the reference state. The latter permits an additive season
+effect but tests for changes in the pattern of state differences.
+We apply Holm's procedure across the three tests.
+
+\begin{table}[htbp]
+\centering\small
+\resizebox{\linewidth}{!}{\input{generated/tests.tex}}
+\caption{Primary Wald tests and multiplicity-adjusted $p$-values.}
+\label{tab:primary-tests}
+\end{table}
+
+The standardized-season null is \SeasonConclusion\ and the
+additive-state-contrast null is \ContrastConclusion\ at the adjusted
+5\% level. Failure to reject does not establish equivalence or
+time-invariance.
+
+\section{Scoring on error plays}
+
+Let $\mathcal R$ be the event that at least one run scores on a play.
+Using the same common exposure weights, compare
+\[
+ \sum_s w_s\widehat P(\mathcal R\mid\mathcal E,S=s)
+ \quad\hbox{and}\quad
+ \sum_s w_s\widehat P(\mathcal R\mid\mathcal E^c,S=s).
+\]
+This uses scoring plays, not the number of runs, as the numerator.
+Mean runs per error play is a separate statistic.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/scoring.tex}
+\caption{State-standardized scoring probabilities and risk differences.
+The intervals are for the difference, in percentage points.}
+\label{tab:scoring}
+\end{table}
+
+The pooled standardized scoring probabilities are \ErrorScore\ on
+error plays and \NonerrorScore\ on non-error plays. Their difference
+is \ScoreDifference\ percentage points (95\% interval
+\ScoreInterval). These are observational associations, not causal
+estimates of runs attributable to an error.
+
+\section{Limitations and reproducibility}
+
+The analysis is exploratory, not a prospectively registered study.
+Normal intervals are pointwise rather than simultaneous.
+Small cell counts and the high-dimensional interaction test warrant
+further sensitivity work. Repeated teams, series, scorers and season
+conditions can create dependence between games that the game-cluster
+covariance does not address. The error risks are per event,
+not per fielding opportunity or individual fielder. The data do not
+by themselves establish novelty in the sabermetric literature.
+
+The Python programs \texttt{export\_errors.py},
+\texttt{season\_stats.py}, \texttt{comparative\_stats.py}, and
+\texttt{publication/generate.py} reconstruct all numerical tables and
+figures from validated data. The pipeline checks game-level runs and
+charged errors against the game logs and checks the Python state engine
+against Chadwick, then verifies hashes and aggregate consistency.
+The historical 2023 report is preserved separately.
+
+\medskip
+\noindent The information used here was obtained free of charge from
+and is copyrighted by Retrosheet. Interested parties may contact
+Retrosheet at \url{https://www.retrosheet.org}.
