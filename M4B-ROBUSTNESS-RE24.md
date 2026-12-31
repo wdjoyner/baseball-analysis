@@ -126,16 +126,22 @@ The graph is a directed multigraph in the sense that error and
 non-error edges can coexist between the same pair of vertices;
 self-loops are permitted. A graph edge's mean run value is not a
 causal error cost. Summing along a completed half-inning telescopes
-to actual runs minus R(initial state). Because the empirical future
-runs satisfy the suffix identity, the pooled mean transition value
-conditional on a pre-state is zero over both labels together. The
-code verifies the empirical Bellman identity
+to actual runs minus R(initial state). The exact suffix conservation identity uses actual later runs,
+conditional on the edge rather than the marginal successor state:
 
-    N_s R(s) = sum_t,e [total_runs(s,t,e) + N_(s,t,e) R(t)].
+    N_s R(s) = sum_t,e [total_runs(s,t,e) + total_later_runs(s,t,e)].
 
-This is an exact sample identity up to floating-point tolerance,
-not a proof that the baseball process is truly Markov. The same-sample
-RE24 values are descriptive, not out-of-sample predictions. No
+The code checks that identity with integers and separately fits an
+absorbing Markov model. If P is the empirical transition probability
+matrix on the 24 transient states and b is mean immediate runs,
+the fitted potential M solves (I-P)M=b. A pivoted linear solve and
+Bellman residual check verify the solution. In general R need not
+equal M: the actual future runs following a specific transition
+may differ from the marginal average at its successor. The output
+includes the observed expectancy, fitted Markov expectancy, and
+observed Bellman residual b+PR-R. These are in-sample diagnostic
+quantities, not out-of-sample predictions or proof of a true
+Markov process. No
 error-free counterfactual is assumed, and no unearned-run attribution
 is attempted. The per-season summaries use that season's own
 expectancy surface; pooled summaries use the pooled surface.
