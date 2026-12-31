@@ -1,4 +1,4 @@
-\chapter{Notation and terminology}
+\chapter{Notation and glossary}
 \label{app:notation}
 
 \begin{center}
@@ -37,6 +37,37 @@ contain errors, the empirical conditional error probability is
 \(4/200=2\%\). If a different state has risk \(1\%\), the risk
 difference is one percentage point and the risk ratio is two.
 Neither calculation identifies why the risks differ.
+
+\section*{Glossary}
+\paragraph{Exposure.} The number of analytical events in a specified
+population or state. It is the denominator of an empirical risk and
+is not necessarily the number of fielding opportunities.
+
+\paragraph{Error play.} An analytical event containing at least one
+officially charged error, including interference when charged as an
+error. Several individual errors can occur on the same event.
+
+\paragraph{Direct standardization.} Reweighting state-specific rates
+to a shared reference distribution. It removes changes in the
+chosen state mix, but does not control for unmeasured factors.
+
+\paragraph{Cluster covariance.} An estimate of sampling covariance
+that sums influence contributions within specified groups. The
+game-cluster version allows dependence inside games but assumes
+independence between games for the reference inference.
+
+\paragraph{Run expectancy.} The expected number of runs from a
+specified state through the end of a half-inning. Our empirical
+version averages realized suffix runs over eligible state visits.
+
+\paragraph{RE24.} The realized runs on an event plus the difference
+between the successor and initial run expectancies. It describes a
+transition's value rather than an error-free counterfactual.
+
+\paragraph{Bellman residual.} The difference between the immediate
+reward plus fitted successor expectancy and the proposed current
+potential. The residual of the fitted Markov potential is zero,
+whereas the empirical potential need not satisfy that equation.
 
 \chapter{Retrosheet event examples}
 \label{app:events}
@@ -121,8 +152,7 @@ Total current minus published & 109\\
 \end{center}
 These are historical audit results, not estimates of causal
 runs from errors. All 24 matched home/visitor attribution
-disagreements occur in extra innings, consistent with a
-fixed-character-offset bug in the historical code. The
+disagreements occur in extra innings, consistent with a documented historical attribution issue. The
 reconciliation documents evidence categories rather than
 assigning unique historical causes where the evidence is
 insufficient. See the version-controlled
