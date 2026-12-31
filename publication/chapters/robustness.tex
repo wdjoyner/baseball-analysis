@@ -28,6 +28,9 @@ occupancy. The bars are descriptive rates, not adjusted estimates.}
 \label{fig:contact}
 \end{figure}
 Figure~\ref{fig:contact} presents the same comparison visually.
+We use any occupied base here to describe the broader occupancy
+pattern in the earlier literature, then return to the specific
+empty-versus-lone-first contrast for the decomposition.
 The modern out-type analogue in the companion data further
 restricts batter events to primary codes 2, 3 and 18, excluding
 sacrifice hits, and counts primary reach-on-error separately.
@@ -40,24 +43,24 @@ types \(T\): ground contact, airborne contact, contact of unknown
 type, strikeout, other batter event, and non-batter event.
 The last category includes runner-only events and non-batter
 foul errors. Unknown classifications are retained.
-For state populations \(a\) and \(b\), write
+For the sets of states \(A,B\subset\mathcal S\), write
 \[
- w_{st}=\widehat P(T=t\mid S\in s),\qquad
- p_{st}=\widehat P(\mathcal E\mid S\in s,T=t),
- \quad s\in\{a,b\}.
+ \pi_{Gt}=\widehat P(T=t\mid S\in G),\qquad
+ p_{Gt}=\widehat P(\mathcal E\mid S\in G,T=t),
+ \quad G\in\{A,B\}.
 \]
-Here \(a\) means empty bases and \(b\) a lone runner on first,
+Here \(A\) means empty bases and \(B\) a lone runner on first,
 pooling outs. The law of total probability gives
 \[
- p_s=\sum_t w_{st}p_{st}.
+ p_G=\sum_t\pi_{Gt}p_{Gt}.
 \]
 A term with zero exposure contributes zero to this sum, without
 defining its conditional risk. On common support, simple algebra
-gives the symmetric identity
+gives the symmetric rate decomposition of Kitagawa \cite{Kitagawa1955}
 \begin{align*}
- w_{bt}p_{bt}-w_{at}p_{at}
- &= (w_{bt}-w_{at})\frac{p_{at}+p_{bt}}{2}\\
- &\quad+\frac{w_{at}+w_{bt}}{2}(p_{bt}-p_{at}).
+ \pi_{Bt}p_{Bt}-\pi_{At}p_{At}
+ &= (\pi_{Bt}-\pi_{At})\frac{p_{At}+p_{Bt}}{2}\\
+ &\quad+\frac{\pi_{At}+\pi_{Bt}}{2}(p_{Bt}-p_{At}).
 \end{align*}
 The first term is associated with different type shares; the
 second with different risks within types. Types supported in
@@ -69,16 +72,20 @@ accounting decomposition of the empirical risk difference.
 \centering\small
 \resizebox{\linewidth}{!}{\input{generated/book/decomposition.tex}}
 \caption{Symmetric decomposition of the pooled all-event risk
-difference. Signed components are in percentage points.}
+difference. Signed components are in percentage points. Independent
+rounding of the components can make their displayed sum differ
+from the rounded total.}
 \label{tab:composition}
 \end{table}
 
 The two components in Table~\ref{tab:composition} are large
 and opposite in sign: \CompositionPP\ and \WithinPP\
-percentage points, net \DifferencePP. Why? With empty bases,
-the non-batter category is unusual and disproportionately
-contains events such as foul errors. With runners aboard it
-includes ordinary baserunning events. A broad type category
+percentage points, net \DifferencePP. Why? Ordinary foul balls are recorded as pitches, not separate analytical
+events; foul errors (FLE) are separate events \cite{Retrosheet}.
+In the empty-base non-batter category, all \EmptyNonbatterN\ events
+were foul errors, giving an empirical error risk of 100\%. With
+runners aboard the category includes ordinary baserunning events.
+This event-logging selection is a central reason for the cancellation. A broad type category
 does not define a homogeneous set of opportunities.
 The type of observed outcome can itself depend on whether
 an error occurred. Neither component is a causal contribution,
@@ -100,7 +107,10 @@ It is \MHratio\ in this study (\MHsupport\ supported strata;
 \MHmissing\ unsupported), versus the crude pooled ratio of
 \FirstRiskRatio. The stratified ratio is a different weighted
 summary, not a fraction of the risk difference explained by
-composition. No adjusted confidence interval or fitted binary
+composition. Excluding the non-batter strata gives a ratio of
+\BatterMHratio\ (\BatterMHsupport\ supported strata), illustrating
+the influence of the logging asymmetry. Neither estimate is an
+adjustment for comparable fielding opportunities. No adjusted confidence interval or fitted binary
 regression model is reported here.
 
 \section{Sensitivity to dependence between games}
@@ -124,7 +134,8 @@ A further sensitivity estimate permits dependence whenever
 games share either franchise. Let \(U_c\) be the sum of game
 influences for games involving franchise \(c\), and \(U_{cd}\)
 the sum for the unordered franchise pair \(\{c,d\}\).
-An inclusion--exclusion covariance estimate is
+The dyadic analogue of a multiway cluster covariance estimate uses
+inclusion--exclusion (see \cite{CameronMiller2015}):
 \[
  \widehat V_{\mathrm{shared}}
  =\sum_c U_c^2-\sum_{\{c,d\}} U_{cd}^2.
@@ -150,7 +161,11 @@ covariance-based intervals.}
 \label{fig:dependence}
 \end{figure}
 The positive difference persists in the three specifications
-(Table~\ref{tab:dependence} and Figure~\ref{fig:dependence}). Omitting each franchise in turn
+(Table~\ref{tab:dependence} and Figure~\ref{fig:dependence}). The game
+and schedule-block standard errors are \GameSEpp\ and \BlockSEpp\
+percentage points, respectively. Their near equality is specific
+to this contrast and covariance calculation; it does not prove
+that game-to-game autocorrelation is negligible. Omitting each franchise in turn
 gives differences ranging from \LeaveLow\ to \LeaveHigh\
 percentage points. These are influence diagnostics, not proof
 of independence or a definitive small-sample inference with
