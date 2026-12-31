@@ -1,0 +1,25 @@
+\documentclass[11pt,oneside]{book}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx}
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{shapes.geometric,positioning}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\input{generated/macros.tex}
+\title{MLB Fielding Errors\\\large Mathematical statistics chapter, \StudyYears}
+\author{David Joyner}
+\date{Draft for the revised edition}
+\begin{document}
+\maketitle
+\tableofcontents
+\input{statistics-body.tex}
+\appendix
+\chapter{Team tables}
+\noindent The following tables concern actual defending clubs. Home and
+away are splits of the club's own defense, not the pooled opponents
+in its designated home games. E denotes charged errors.
+\input{generated/team-index.tex}
+\section*{Example of a designated-home-game chapter table}
+\input{generated/team-sample.tex}
+\end{document}
