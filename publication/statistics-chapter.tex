@@ -2,7 +2,7 @@
 \usepackage[letterpaper,margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{lmodern,amsmath,amssymb,booktabs,graphicx}
-\usepackage{tikz,pgfplots}
+\usepackage{tikz,pgfplots,placeins}
 \usetikzlibrary{shapes.geometric,positioning}
 \pgfplotsset{compat=1.18}
 \usepackage[hidelinks]{hyperref}
@@ -18,8 +18,13 @@
 \chapter{Team tables}
 \noindent The following tables concern actual defending clubs. Home and
 away are splits of the club's own defense, not the pooled opponents
-in its designated home games. E denotes charged errors.
+in its designated home games. E denotes charged errors. Risk (\%) is
+error plays divided by all defensive plays, not a standardized rate.
+Retrosheet team codes are retained, including the OAK to ATH transition
+in 2025.
 \input{generated/team-index.tex}
 \section*{Example of a designated-home-game chapter table}
+This example is the template for the revised book's individual team
+chapters; the companion supplement contains every club-season.
 \input{generated/team-sample.tex}
 \end{document}
