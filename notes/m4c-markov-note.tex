@@ -1,0 +1,99 @@
+% M4c mathematical blueprint; integrate and referee during M4d/M4e.
+% Requires amsmath, amssymb. Not a standalone chapter.
+\section{A flow identity for the fitted run-expectancy function}
+
+Let \(\mathcal S\) be the 24 transient base-out states, and let
+\(\partial\) be the terminal vertex. Consider a finite collection of
+\(H>0\) completed half-innings, each beginning at the common state
+\(s_0=(0,0,0,0)\). Assume that every state in \(\mathcal S\) is visited.
+Write \(n_{st}\) for the observed number of transitions from \(s\) to
+\(t\), including terminal transitions, and \(n_s=\sum_t n_{st}\).
+The sums here combine error and non-error edge labels. Let \(a_s\)
+be the total immediate runs on transitions starting at \(s\).
+Define the transient transition matrix and immediate reward vector by
+\[
+ P_{st}=\frac{n_{st}}{n_s}\quad(s,t\in\mathcal S),
+ \qquad b_s=\frac{a_s}{n_s}.
+\]
+The full transition matrix, including the absorbing vertex, is
+row-stochastic. The transient submatrix \(P\) is substochastic.
+Every visited state has a positive-probability path to \(\partial\):
+take the remainder of any observed half-inning containing that state.
+Finiteness therefore gives an integer \(L\) and a number \(\epsilon>0\)
+such that absorption within \(L\) steps has probability at least
+\(\epsilon\) from every transient state. Hence \(P^k\to0\), and
+\(I-P\) is invertible. The fitted Markov potential is
+\[
+ M=(I-P)^{-1}b,\qquad M(\partial)=0.
+\]
+
+\paragraph{Proposition.}
+The fitted initial-state run expectancy equals the observed mean
+number of runs per completed half-inning:
+\[
+ M(s_0)=\frac{\sum_{s\in\mathcal S}a_s}{H}.
+\]
+This identity does not require the observed baseball process to be
+Markovian.
+
+\paragraph{Proof.}
+Every visit to a transient state either starts a half-inning or
+arrives along a preceding edge. Thus
+\[
+ n_t=H{\bf1}_{\{t=s_0\}}+\sum_{s\in\mathcal S}n_{st}.
+\]
+With \(n\) the column vector of visit counts and \(e_{s_0}\) the
+coordinate vector of the initial state, this is
+\[
+ n^\top(I-P)=H e_{s_0}^{\top}.
+\]
+Multiplying on the right by \(M\) and using \((I-P)M=b\) gives
+\[
+ H M(s_0)=n^\top b=\sum_{s\in\mathcal S}a_s.
+\]
+The final sum counts every run in the collection exactly once.
+\(\square\)
+
+\paragraph{Why the observed expectancy is different.}
+Let \(R(s)\) be the empirical mean of runs on and after a visit
+to \(s\). Repeated visits to \(s_0\), for example after a leadoff
+home run, enter this average. It need not equal the per-half-inning
+mean. More generally, write \(L\) for the actual number of runs
+after the current transition, and let
+\(q_{ste}\) be the conditional sample mean of \(L\) for transitions
+from \(s\) to \(t\) with error label \(e\). Let \(w_{ste}\) denote
+their relative frequency among transitions from \(s\).
+With \(R(\partial)=0\), exact accounting yields
+\[
+ R(s)=b_s+\sum_{t,e}w_{ste}q_{ste}.
+\]
+In contrast, the residual of the empirical potential in the fitted
+Markov equation is
+\[
+ d_s=b_s+(PR)_s-R(s)
+     =\sum_{t,e}w_{ste}\bigl(R(t)-q_{ste}\bigr).
+\]
+Terms with zero frequency are omitted. The residual describes
+the difference between the successor's marginal sample average
+and the sample average conditional on the arriving edge.
+In particular,
+\[
+ M-R=(I-P)^{-1}d.
+\]
+This is an algebraic identity, not a test of the Markov property.
+Finite-sample variation, heterogeneous games and selection of
+completed regulation half-innings can contribute to the residual.
+Even a zero residual would not establish equality of the full
+conditional distributions.
+
+Finally, on any completed observed half-inning,
+the sum of realized values \(r+R(t)-R(s)\) telescopes to
+total runs minus \(R(s_0)\). Over the whole collection the
+sum therefore equals \(H(M(s_0)-R(s_0))\).
+Using \(M\) as the potential instead gives zero in aggregate,
+as well as zero mean conditional on every transient state, by
+construction of the fitted model. Neither choice attributes a
+counterfactual run cost to an error.
+
+% Numerical examples and a data-generated arrival-label table will be
+% inserted by M4d. See M4C-BOOK-DESIGN.md and m4c-flow-audit.json.
