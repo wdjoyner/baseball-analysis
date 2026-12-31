@@ -47,6 +47,9 @@ If the URL changes, follow the official download page. Repeat for
 
 ## Tests and exports
 
+See [M1-VALIDATION.md](M1-VALIDATION.md) for the automated validation gate,
+including the optional `--gamelog` cross-check against Retrosheet game logs.
+
 From the repository root:
 
     python3 -m unittest discover -s tests -p 'test_python_refresh.py'

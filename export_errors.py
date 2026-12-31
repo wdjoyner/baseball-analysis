@@ -34,7 +34,9 @@ def decode(row):
      nerr, p1, t1, p2, t2, p3, t3, event_id,
      home, batting, fielding, end_bases, runs, later_runs) = row
     bat, outs, nerr, runs = map(int, (bat, outs, nerr, runs))
-    if bat not in (0, 1) or outs not in range(3) or not 0 <= nerr <= 3:
+    if (bat not in (0, 1) or outs not in range(3) or not 0 <= nerr <= 3
+            or not 0 <= runs <= 4 or not 0 <= int(end_bases) <= 7
+            or not 0 <= int(play_outs) <= 3 or int(later_runs) < 0):
         raise ValueError("Invalid state/error count: " + repr(row))
     if (batting, fielding) != ((home, away) if bat else (away, home)):
         raise ValueError("Team attribution mismatch: " + repr(row))
@@ -76,7 +78,34 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def export(season, directory, output):
+def read_gamelog(path):
+    """Retrosheet's separate regular-season game log; fields are 1-based
+    in glfields.txt: date 1, game number 2, home team 7, scores 10-11,
+    visitor errors 46, home errors 74.
+    """
+    games = {}
+    with path.open(encoding="latin-1", newline="") as handle:
+        for row in csv.reader(handle):
+            if not row:
+                continue
+            gid = row[6] + row[0] + row[1]
+            if gid in games:
+                raise ValueError("Duplicate game-log ID: " + gid)
+            games[gid] = tuple(int(row[i]) for i in (9, 10, 45, 73))
+    return games
+
+
+def compare_game_totals(observed, reference, label):
+    if set(observed) != set(reference):
+        raise ValueError(f"{label}: game coverage mismatch; "
+                         f"missing {sorted(set(reference)-set(observed))[:10]}, "
+                         f"extra {sorted(set(observed)-set(reference))[:10]}")
+    for gid, expected in reference.items():
+        if observed[gid] != expected:
+            raise ValueError(f"{label}: {gid}: {observed[gid]} != {expected}")
+
+
+def export(season, directory, output, gamelog=None):
     directory = directory.resolve()
     files = sorted([*directory.glob(f"{season}*.EVA"),
                     *directory.glob(f"{season}*.EVN")])
@@ -101,6 +130,9 @@ def export(season, directory, output):
         games[gid] = tuple(map(int, (av, hm, ae, he)))
     if set(raw_ids) != set(games):
         raise ValueError("Raw event-file and cwgame game IDs disagree")
+
+    if gamelog is not None:
+        compare_game_totals(games, read_gamelog(Path(gamelog)), "Retrosheet game log")
 
     states = defaultdict(Counter)
     positions = Counter()
@@ -131,6 +163,8 @@ def export(season, directory, output):
                            p["later_half_inning_runs"], len(p["credits"]),
                            ";".join(POSITIONS[pos] for pos, _ in p["credits"]),
                            ";".join(t for _, t in p["credits"])])
+    if len(totals) != 60:
+        raise ValueError("Expected both fielding sides for all 30 home clubs")
     if set(per_game) != set(games):
         raise ValueError("cwevent omitted games")
     for gid, expected in games.items():
@@ -169,7 +203,9 @@ def export(season, directory, output):
         manifest = dict(season=season, games=len(games), plays=len(seen),
                         error_plays=len(detail),
                         errors=sum(c["errors"] for c in totals.values()),
-                        validation="cwevent vs cwgame runs and errors, every game",
+                        validation=("cwevent vs cwgame runs and errors, every game" +
+                                    ("; cwgame vs Retrosheet game log" if gamelog else "")),
+                        gamelog_sha256=sha256(Path(gamelog)) if gamelog else None,
                         data_credit="The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.",
                         input_sha256={p.name: sha256(p) for p in
                                       files + sorted(directory.glob("*.ROS")) +
@@ -186,8 +222,9 @@ def main():
     parser.add_argument("season", type=int)
     parser.add_argument("events", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--gamelog", type=Path, help="Retrosheet GLyyyy.TXT for independent game totals")
     args = parser.parse_args()
-    export(args.season, args.events, args.output)
+    export(args.season, args.events, args.output, args.gamelog)
 
 
 if __name__ == "__main__":
