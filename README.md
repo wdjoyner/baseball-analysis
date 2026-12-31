@@ -1,3 +1,27 @@
+# The Mathematics of Baseball Errors
+
+Second edition, version 2.0.0 — David Joyner.
+
+This project contains a reproducible study of MLB fielding errors in
+the 2023–2026 regular seasons, with statistical and graph-theoretic
+analysis and a companion team reference supplement.
+
+- [Publication and archival instructions](M5-PUBLICATION.md)
+- [Release notes](RELEASE-NOTES.md)
+- [GitHub releases](https://github.com/wdjoyner/baseball-analysis/releases)
+- [Citation metadata](CITATION.cff)
+- [Validated Python workflow](REFRESH.md)
+
+The public release is subject to author approval; if the release page
+does not yet contain v2.0.0, use the M5 publication instructions.
+The original 2023 book remains available in this repository.
+
+The information used here was obtained free of charge from and is
+copyrighted by Retrosheet. Interested parties may contact Retrosheet
+at 20 Sunset Rd., Newark, DE 19711.
+
+## Historical documentation
+
 Baseball sabermetric functions, in python/sagemath (sagemath.org)
 
 This file is intended to mine data from Retrosheet event files.
@@ -8,7 +32,7 @@ event grammar, and is checked against the Chadwick tools for every play
 from 1990 to 2025 (regular season and postseason: 83,228 games, about 6.6 million plays).
 
 
-## Python workflow (draft)
+## Python workflow
 
 For the Sage-free 2023–2026 error-analysis workflow, see [REFRESH.md](REFRESH.md). The original SageMath workflow below remains available.
 
