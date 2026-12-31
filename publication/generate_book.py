@@ -8,7 +8,10 @@ import json
 import math
 from pathlib import Path
 
-from generate import generate, verified, table, num, f, pct, sha, BASES
+if __package__:
+    from .generate import generate, verified, table, num, f, pct, sha, BASES
+else:
+    from generate import generate, verified, table, num, f, pct, sha, BASES
 
 def rows(p):
     with p.open(newline="", encoding="utf-8") as handle:
@@ -155,6 +158,19 @@ def build(m2,m4,out):
             v=float(re[8*o+b]["re"]);shade=round(6+53*v/mx)
             heat.append(rf"\node[draw=white,fill=teal!{shade}!white,minimum width=1.6cm,minimum height=.76cm] at ({o},{-b}) {{{v:.3f}}};")
     emit("re-heatmap.tex","\n".join(heat+[r"\end{tikzpicture}"])+"\n")
+    contact=[r"\begin{tikzpicture}",
+        r"\begin{axis}[width=.9\linewidth,height=6cm,ybar,bar width=16pt,ymin=0,xtick={0,1,2},xticklabels={0 outs,1 out,2 outs},ylabel={Error plays (\%)},legend style={at={(.5,1.02)},anchor=south,legend columns=2}]"]
+    for name,color,label in (("empty","blue!65","Bases empty"),("occupied","orange!80","Any runner")):
+        coords=" ".join(f"({o},{100*float(occ[o,name]['risk']):.8f})" for o in range(3))
+        contact.extend([rf"\addplot[fill={color},draw={color}] coordinates {{{coords}}};",
+                        rf"\addlegendentry{{{label}}}"])
+    emit("contact-plot.tex","\n".join(contact+[r"\end{axis}\end{tikzpicture}"])+"\n")
+    dependence=[r"\begin{tikzpicture}",
+      r"\begin{axis}[width=.95\linewidth,height=5.6cm,ymin=-.5,ymax=2.5,ytick={0,1,2},yticklabels={Game,Schedule block,Shared franchise},xlabel={Risk difference (percentage points)},grid=major]"]
+    for i,r in enumerate(dep):
+        x=100*float(r["difference"]);err=100*float(r["se"])*1.96
+        dependence.append(rf"\addplot[only marks,mark=*,blue!70!black,error bars/.cd,x dir=both,x explicit] coordinates {{({x:.8f},{i}) +- ({err:.8f},0)}};")
+    emit("dependence-plot.tex","\n".join(dependence+[r"\end{axis}\end{tikzpicture}"])+"\n")
     # Team comparison: actual BAL full-season and splits; rank from M2b.
     srows={(r["season"],r["club"],r["fielding_side"]):r for r in rows(m2/"database/summary.csv") if r["scope"]=="fielding_club"}
     ranks={(r["season"],r["club"],r["metric"]):r for r in rows(m2/"database/rankings.csv")}
