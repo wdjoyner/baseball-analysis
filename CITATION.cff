@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the second edition of the book."
+title: "The Mathematics of Baseball Errors: Statistical Analysis, Run Expectancy and State Transition Graphs"
+authors:
+  - family-names: Joyner
+    given-names: David
+version: "2.0.0"
+type: software
+repository-code: "https://github.com/wdjoyner/baseball-analysis"
+abstract: "Reproducible statistical and graph-theoretic analysis of MLB fielding errors in the 2023–2026 regular seasons, including conditional error probabilities, event-composition analysis, clustered covariance sensitivity, run expectancy, and absorbing Markov models. Includes the second-edition book and team reference supplement."
+keywords:
+  - baseball
+  - sabermetrics
+  - Retrosheet
+  - run expectancy
+  - Markov chains
+  - graph theory
+  - fielding errors
+preferred-citation:
+  type: book
+  title: "The Mathematics of Baseball Errors: Statistical Analysis, Run Expectancy and State Transition Graphs"
+  authors:
+    - family-names: Joyner
+      given-names: David
+  edition: "2"
+  version: "2.0.0"
+  url: "https://github.com/wdjoyner/baseball-analysis"
