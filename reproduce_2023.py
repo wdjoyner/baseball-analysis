@@ -25,8 +25,8 @@ STATE_FIELDS = ("outs", "on_first", "on_second", "on_third")
 TOTAL_PATTERNS = {
     ("visitor", "error_count"): r"Errors by vt:",
     ("home", "error_count"): r"Errors by ht:",
-    ("visitor", "runs"): r"Runs by ht because of errors by vt:",
-    ("home", "runs"): r"Runs by vt because of errors by ht:",
+    ("visitor", "runs"): r"Runs by ht (?:because of errors|while an error) by vt:",
+    ("home", "runs"): r"Runs by vt (?:because of errors|while error) by ht:",
 }
 
 
@@ -75,7 +75,10 @@ def extract_published(text):
         section = re.split(rf"(?im)^\s*{ch}\.2\s+Game-by-game totals\s*$",
                            body, maxsplit=1)[0]
         for (side, metric), label in TOTAL_PATTERNS.items():
-            m = re.search(rf"(?im)^\s*{label}\s*(\d+)\s*$", section)
+            # PHI and SFN include two additional RBI/no-RBI columns.
+            m = re.search(rf"(?im)^[ \t]*{label}[ \t]*(\d+)"
+                          r"(?:[ \t]+(?:\d+|-)[ \t]+(?:\d+|-))?[ \t]*$",
+                          section)
             if m:
                 record(ch, team, side, metric, "", int(m.group(1)))
             else:
@@ -89,7 +92,10 @@ def extract_published(text):
             head = re.search(rf"(?im)^\s*{header}\s+(vt|ht)\s+(vt|ht)\b[^\n]*$",
                              section)
             if not head:
-                issues.append(f"{team}: absent/unrecognized {metric} table")
+                # Chapter 17 explicitly jumps from run conversion to state
+                # totals; no position table exists in the printed section.
+                if (ch, team, metric) != (17, "LAN", "position"):
+                    issues.append(f"{team}: absent/unrecognized {metric} table")
                 continue
             order = ["visitor" if x.lower() == "vt" else "home"
                      for x in head.groups()]
