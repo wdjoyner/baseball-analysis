@@ -1,19 +1,90 @@
-name: M2a.1 focused source audit
+name: M2a.1 reconciliation
 on:
   push:
     branches: [m2a-1-reconciliation]
+  pull_request:
+    paths:
+      - reproduce_2023.py
+      - tests/test_m2a_reproduction.py
+      - export_errors.py
+      - reconcile_2023.py
+      - tests/test_m2a_1_reconciliation.py
+      - .github/workflows/m2a-1-reconciliation.yml
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  extract:
+  season:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        season: [2023]
     steps:
       - uses: actions/checkout@v4
-      - name: Inspect nonstandard source tables
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build Chadwick
+        shell: bash
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y poppler-utils
-          pdf=MLB-team-error-analysis-2023_2024-11-21.pdf
-          pdftotext -layout -f 919 -l 924 "$pdf" -
-          pdftotext -layout -f 1051 -l 1056 "$pdf" -
-          pdftotext -layout -f 635 -l 640 "$pdf" -
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool poppler-utils
+          git clone --depth 1 https://github.com/chadwickbureau/chadwick.git "$RUNNER_TEMP/chadwick"
+          cd "$RUNNER_TEMP/chadwick"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/chadwick-sha.txt"
+          autoreconf -i
+          ./configure --prefix="$RUNNER_TEMP/cw"
+          make -j2
+          make install
+          echo "$RUNNER_TEMP/cw/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/cw/lib" >> "$GITHUB_ENV"
+      - name: Download official Retrosheet archives
+        id: download
+        shell: bash
+        env:
+          YEAR: ${{ matrix.season }}
+        run: |
+          mkdir -p "data/$YEAR/events" "data/$YEAR/gamelogs" validation
+          curl --fail --location --retry 3 "https://www.retrosheet.org/events/${YEAR}eve.zip" -o "data/$YEAR/events.zip"
+          curl --fail --location --retry 3 "https://www.retrosheet.org/gamelogs/gl${YEAR}.zip" -o "data/$YEAR/gamelogs.zip"
+          unzip -q "data/$YEAR/events.zip" -d "data/$YEAR/events"
+          unzip -q "data/$YEAR/gamelogs.zip" -d "data/$YEAR/gamelogs"
+          sha256sum "data/$YEAR/events.zip" "data/$YEAR/gamelogs.zip" > validation/archive-sha256.txt
+          cp "$RUNNER_TEMP/chadwick-sha.txt" validation/
+      - name: Compare Python game states
+        shell: bash
+        env:
+          YEAR: ${{ matrix.season }}
+        run: |
+          python tests/check_against_chadwick.py "$YEAR" "data/$YEAR/events" | tee validation/state-check.txt
+      - name: Validate error export against game logs
+        if: ${{ !cancelled() && steps.download.outcome == 'success' }}
+        shell: bash
+        env:
+          YEAR: ${{ matrix.season }}
+        run: |
+          log=$(find "data/$YEAR/gamelogs" -iname "GL${YEAR}.TXT" -print -quit)
+          test -n "$log"
+          python export_errors.py "$YEAR" "data/$YEAR/events" "results/$YEAR" --gamelog "$log" | tee validation/export-check.txt
+          cp "results/$YEAR/manifest.json" validation/
+      - name: Run audit regression tests
+        run: python -m unittest discover -s tests -p 'test_m2a*.py' -v
+      - name: Compare the published tables
+        run: |
+          python reproduce_2023.py MLB-team-error-analysis-2023_2024-11-21.pdf results/2023 audit
+      - name: Reconcile printed play ledger
+        run: |
+          python reconcile_2023.py MLB-team-error-analysis-2023_2024-11-21.pdf results/2023 reconciliation
+      - name: Preserve validation records
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2a-1-reconciliation-${{ matrix.season }}
+          path: |
+            validation/
+            audit/
+            reconciliation/
+            results/2023/
+          if-no-files-found: warn
