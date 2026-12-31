@@ -1,10 +1,11 @@
 \documentclass[11pt,oneside,openany]{book}
 \usepackage[letterpaper,margin=1in]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,microtype}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,graphicx,microtype}
 \usepackage{tikz,pgfplots,placeins}
 \usetikzlibrary{shapes.geometric,positioning,arrows.meta}
 \pgfplotsset{compat=1.18}
+\newtheorem{proposition}{Proposition}[chapter]
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={The Mathematics of Baseball Errors},pdfauthor={David Joyner}}
 \input{generated/macros.tex}
@@ -13,7 +14,7 @@
 \Large Statistical Analysis, Run Expectancy and State Transition Graphs\\[12pt]
 \large Second edition: MLB regular seasons \StudyYears}
 \author{David Joyner}
-\date{Manuscript draft for independent review}
+\date{Draft 3: corrected and expanded version}
 \begin{document}
 \frontmatter
 \hypersetup{pageanchor=false}
@@ -40,10 +41,12 @@ and the reconciliation with the first edition.
 The information used here was obtained free of charge from and is
 copyrighted by Retrosheet. Interested parties may contact Retrosheet
 at \url{https://www.retrosheet.org}. We thank the Retrosheet and
-Chadwick contributors. This revision has benefited from AI-assisted
-programming, mathematical exposition, editorial drafting and
-referee feedback from AI systems. The final wording of this
-acknowledgment and the byline remain subject to editorial approval.
+Chadwick contributors. This edition was prepared with AI assistance. ChatGPT (OpenAI)
+assisted with programming, mathematical exposition and drafting
+under the author's direction. Neon and Claude (Fable) provided
+referee reports. AI review is not an independent certification
+of the results. The revision log in the repository documents these
+contributions. Final attribution is subject to editorial approval.
 
 \tableofcontents
 \mainmatter
@@ -56,6 +59,9 @@ acknowledgment and the byline remain subject to editorial approval.
 \backmatter
 \begin{thebibliography}{99}
 \input{../notes/m4a-bibliography.tex}
+\bibitem{Lindsey1963} G. R. Lindsey, An investigation of strategies
+in baseball, \emph{Operations Research} \textbf{11}(4) (1963), 477--501.
+\url{https://doi.org/10.1287/opre.11.4.477}.
 \bibitem{Kitagawa1955} E. M. Kitagawa, Components of a difference
 between two rates, \emph{Journal of the American Statistical
 Association} \textbf{50}(272) (1955), 1168--1194.
