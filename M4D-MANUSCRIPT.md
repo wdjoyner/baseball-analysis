@@ -84,3 +84,34 @@ mathematical, computational and editorial review.
 ## Verified build and inspection
 
 Successful [workflow run 52993693793](https://github.com/wdjoyner/baseball-analysis/actions/runs/52993693793) at commit `73450f992d4534e590f2038bfcf0b26e426cccd6` passed all 52 regression tests, all generator provenance and path checks, and three LaTeX passes for each of four PDFs (37-page main volume, 129-page indexed supplement, 16-page M3 chapter and 126-page M3 supplement). No overfull boxes, duplicate destinations or undefined references/citations were reported by the final build gate. The full [artifact](https://github.com/wdjoyner/baseball-analysis/actions/runs/52993693793/artifacts/18340264362) includes generated source and logs. The main volume and revised supplement were also regenerated/compiled locally and representative rendered pages inspected. The supplement's 120 index links were independently checked to target 120 distinct club-season pages. The main volume is more compact than the planning estimate; no padding was added. Independent full-manuscript review remains M4e.
+
+## Response to Neon's second referee report (Draft 2)
+
+The referee reports the principal Chapter 4–5 proofs and cross-chapter
+counts reconcile. We incorporated the proposed notation, accounting,
+rounding, typography, cross-reference and exposition corrections. The
+shared-franchise estimator is explicitly identified as a dyadic
+inclusion-exclusion covariance; similar game and schedule-block
+standard errors do not imply negligible autocorrelation in general.
+The one zero-out pattern is described without asserting its cause.
+The Markov table now combines exposure, observed and fitted values
+and their difference, replacing the duplicated display. Appendix C
+specifies that 11 ambiguous keys cover 12 records on each side.
+Internal milestone shorthand is removed from narrative prose, with
+literal paths retained for reproduction. The byline is unchanged;
+the acknowledgment uses generic AI-system attribution pending editor
+approval. The Bayesball DOI already contains the letter O; Kitagawa's
+1955 published paper is now cited for the symmetric decomposition.
+
+Additional verified, descriptive diagnostics use the original validated
+artifacts: all 65 empty-base non-batter events are FLE-coded errors
+(30, 17, 18 by out count). The generator checks the event IDs against
+the error ledger. The MH risk ratio excluding non-batter strata is
+1.586939529, with 48 supported strata, versus 1.484737391 with all
+six types (60 supported strata). The separate-season Pearson
+correlations between 30 actual-club event risks and DER are -0.209,
+0.047, -0.500 and -0.213 for 2023–2026. These are generated directly
+from the verified inputs, without inferential or causal claims.
+The covariance estimates and previous computational results remain
+unchanged. The final compilation and review record is separate from
+this response.
