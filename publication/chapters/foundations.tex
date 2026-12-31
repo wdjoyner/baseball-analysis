@@ -125,7 +125,9 @@ result after applying outs, runs and runner advances. For a
 third-out event we distinguish the terminal result, with
 three outs, from the reset state of the next half-inning.
 A state transition is the ordered pair of pre-play state and
-successor state, under a specified convention. Within a
+successor state, under a specified convention. The first edition
+used post-play notation; here the transition caused by event
+\(e_n\) is indexed by its own pre-play and post-play states. Within a
 half-inning, consecutive analytical events share the same
 base-out boundary state, except where an explicit rule or
 record changes it; the parser accounts for such adjustments.
@@ -194,8 +196,8 @@ and game information.}
 \label{fig:projection}
 \end{figure}
 
-The 24 states in Figure~\ref{fig:projection} are a useful
-reduction, not a proof that the simplified process is Markovian.
+The projection in Figure~\ref{fig:projection} onto 24 states
+is a useful reduction, not a proof that the simplified process is Markovian.
 The precise condition for a finite Markov chain to admit
 such a reduction is developed next.
 
