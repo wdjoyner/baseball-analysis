@@ -50,6 +50,30 @@ fielder 1 (pitcher on the home team)
         self.assertFalse(pairs)
         self.assertEqual(len(ambiguous),1)
 
+    def test_doubleheader_numbers_and_multiple_credits(self):
+        text = """Chapter 4
+Arizona (ARI)
+4.2 Game-by-game totals
+game LAN vs ARI on 20230406 (2/2)
+state before (1, 1, 0, 0, 3, 1, 0, 0)
+1. error play,3,0,muncm001,22,CCBBX,E5.B-2(E5)
+state after (1, 0, 1, 0, 3, 1, 0, 0)
+fielder 5, 5 (3rd baseman on the home team)
+"""
+        old,warnings=ledger(text)
+        self.assertFalse(warnings)
+        self.assertEqual(old[0]["positions"],["3B","3B"])
+        self.assertEqual(old_contrib(old[0])[("ARI","home","position","3B")],2)
+        _,new=self.fixture()
+        new["event"]=old[0]["event"]
+        new["game_id"]="ARI202304062"
+        other=dict(new,game_id="ARI202304061")
+        pairs,only_old,only_new,ambiguous=match_events(old,[other,new])
+        self.assertEqual(len(pairs),1)
+        self.assertEqual(pairs[0][1]["game_id"],"ARI202304062")
+        self.assertEqual(only_new,[other])
+        self.assertFalse(only_old or ambiguous)
+
     def test_changed_event_not_assumed_same(self):
         a,b = self.fixture()
         b["event"]="E6"
