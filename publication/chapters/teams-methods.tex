@@ -44,6 +44,23 @@ cross-club correlations, not independent-team inferential tests or
 causal estimates. The machine-readable rankings also provide
 signed standardized scores relative to the unweighted mean and
 population standard deviation across the 30 clubs.
+Explicitly, if \(x_j\) is a club's statistic and there are
+\(m=30\) clubs, set
+\[
+ \mu=\frac{1}{m}\sum_j x_j,\qquad
+ \sigma=\sqrt{\frac{1}{m}\sum_j(x_j-\mu)^2}.
+\]
+The signed standardized scores used for comparing clubs are
+\[
+ z_{\mathrm{DER},j}=\frac{x_j-\mu}{\sigma},\qquad
+ z_{E,j}=\frac{\mu-x_j}{\sigma},
+\]
+with \(\mu,\sigma\) computed separately for each metric
+and season. The sign is reversed for errors (and error
+risk) so that higher scores are favorable for all three
+metrics. If \(\sigma=0\), the standardized score is
+undefined. This is cross-club normalization, not the
+direct state standardization used in Chapter~\ref{ch:error-statistics}.
 
 \section{A Baltimore example}
 

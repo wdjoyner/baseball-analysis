@@ -1,0 +1,168 @@
+\section{State aggregation and lumpability}
+\label{sec:lumpability}
+
+A large state space may be mathematically appropriate but
+statistically impractical. Let \(D\) be a finite or countable detailed state
+space and let \(T\) be a finite reduced state space. A surjection
+\(\pi:D\to T\) partitions \(D\) into nonempty blocks
+\(D_a=\pi^{-1}(\{a\})\). If \(X_n\) is a homogeneous Markov chain
+on \(D\), define \(Y_n=\pi(X_n)\). Is \(Y_n\) necessarily a
+Markov chain? No.
+
+For example, let a chain on \(A,B,C\) move deterministically
+around the cycle \(A\to B\to C\to A\), with \(X_0\) uniform
+on the three states. Identify \(A,B\) with \(u\) and \(C\)
+with \(v\). If \(Y_0=v,Y_1=u\), then \(X_1=A\), so \(Y_2=u\).
+If \(Y_0=u,Y_1=u\), then \(X_1=B\), so \(Y_2=v\). Both histories
+have positive probability and the same current reduced state,
+but their next-state distributions differ. Thus the projected
+process fails the Markov property.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,every node/.style={font=\small}]
+\draw[rounded corners,fill=blue!5] (-.7,-.8) rectangle (4,.8);
+\node[draw,circle,fill=white] (a) at (0,0) {$A$};
+\node[draw,circle,fill=white] (b) at (3,0) {$B$};
+\node at (1.5,.55) {Block $u$};
+\draw[rounded corners,fill=orange!9] (5,-.8) rectangle (7,.8);
+\node[draw,circle,fill=white] (c) at (6,0) {$C$};
+\node at (6,.55) {Block $v$};
+\draw[->] (a)--(b);
+\draw[->] (b)--(c);
+\draw[->] (c) to[bend left=25] (a);
+\end{tikzpicture}
+\caption{A deterministic Markov chain whose projected process
+is not Markovian. The two states in block \(u\) have different
+destinations at the block level.}
+\label{fig:nonlumpable}
+\end{figure}
+
+\begin{definition}[Strong lumpability]
+A homogeneous Markov chain on a finite or countable state
+space is strongly lumpable with
+respect to a partition if for every initial distribution on
+\(D\), the projected process is a homogeneous Markov chain
+on \(T\) with the same transition matrix \(Q\).
+\end{definition}
+
+The classical criterion is due to Kemeny and Snell
+\cite{KemenySnell1976}.
+
+\begin{proposition}[Strong lumpability criterion]
+\label{prop:lumpability}
+Let \(P\) be the transition kernel on a finite or countable
+\(D\), with a finite reduced space \(T\). The chain is
+strongly lumpable with respect to \(\pi\) if and only if
+\begin{equation}\label{eq:lumpability}
+ \sum_{z\in D_b}P_{xz}=\sum_{z\in D_b}P_{x'z}
+ \quad(x,x'\in D_a,\ a,b\in T).
+\end{equation}
+In that case \(Q_{ab}\) is the common block sum.
+\end{proposition}
+\begin{proof}
+Suppose the block sums are equal. Conditional on any
+positive-probability reduced history ending in \(a\), let
+\(\mu(x)\) be the conditional distribution of \(X_n\).
+It is supported on \(D_a\). The reduced history is determined
+by the detailed history. Conditional on it and on \(X_n=x\),
+the Markov property gives the next-state law \(P_{x\cdot}\).
+Thus the probability of the next block being \(b\) is
+\[
+ \sum_{x\in D_a}\mu(x)\sum_{z\in D_b}P_{xz}
+ =Q_{ab}\sum_{x\in D_a}\mu(x)=Q_{ab}.
+\]
+It is independent of the reduced history and initial law.
+Conversely, start the detailed chain at \(x\) and then at
+\(x'\), both in \(D_a\). Strong lumpability gives the same
+probability \(Q_{ab}\) of the first transition to block \(b\)
+in both cases. These probabilities are the two sums in
+\eqref{eq:lumpability}.
+\end{proof}
+
+For a contrasting, strongly lumpable example, take
+\[
+ P=\begin{pmatrix}0&1/2&1/2\\1/2&1/4&1/4\\1/2&0&1/2\end{pmatrix},
+ \qquad u=\{A\},\quad v=\{B,C\}.
+\]
+Both \(B\) and \(C\) assign probability \(1/2\) to each block,
+although their transitions within \(v\) differ. The reduced
+transition matrix is
+\[
+ Q=\begin{pmatrix}0&1\\1/2&1/2\end{pmatrix}.
+\]
+
+\paragraph{Scope.}
+The proof also works for countable detailed spaces, since
+the block sums are sums of nonnegative probabilities.
+The process and its projection must share the same time
+index. Forgetting the ball-strike count at analytical-event
+boundaries is not the same operation as sampling a pitch-level
+process at those boundaries. If we start with a pitch-level
+model, the sampled process must itself have a homogeneous
+Markov kernel before the criterion applies. Moreover, the
+two-team game model resets at the third out, while the
+run-expectancy model stops there. The relevant projection
+for Chapter~\ref{ch:markov} is of a half-inning process
+stopped at its third out, with a separate absorbing state.
+None of these observations proves that the real event process
+has the required detailed kernel.
+
+Weak lumpability concerns a projected chain that is Markov
+for particular initial laws rather than necessarily all of them.
+Failure of the strong condition alone does not rule out every
+such initial law.
+
+A useful matrix formulation uses the incidence matrix
+\(C_{xa}=\mathbf 1_{\{\pi(x)=a\}}\). Strong lumpability is
+equivalent to \(PC=CQ\) for some row-stochastic matrix \(Q\)
+on \(T\), since the entries of \(PC\) are
+the block sums and those of \(CQ\) give the common rows
+associated with each block.
+
+\paragraph{Rewards as well as transitions.}
+Lumpability of states by itself does not ensure that run
+expectancy is preserved. Suppose a detailed absorbing model
+has a Markov reward kernel (the conditional law of the next
+state and immediate reward depends only on the current state),
+expected immediate reward \(b_x\) at state \(x\), finite expected
+total reward, and the terminal state is a separate block. If \(b_x=\bar b_a\) for every \(x\in D_a\) as well as
+strong lumpability, then the expected total reward depends
+only on the reduced initial state: the reduced chain has
+the same expected reward at each step. More explicitly, use
+the transient submatrices \(P,Q\) and the restricted incidence
+matrix \(C\). Since \(PC=CQ\) and \(b=C\bar b\), induction gives
+\(P^nC=CQ^n\) for every \(n\geq0\). Hence
+\begin{equation}\label{eq:lumped-reward}
+ \sum_{n\geq0}P^nb
+ =\sum_{n\geq0}P^nC\bar b
+ =C\sum_{n\geq0}Q^n\bar b.
+\end{equation}
+The left side gives the expected total reward in the detailed
+model. The right side gives the reduced expectation copied
+to every state in each block. The identity holds for nonnegative
+rewards with finite expected total reward, or if the sum of
+absolute rewards is integrable. Equality of mean rewards alone need not
+preserve the distribution of total runs. To preserve that
+distribution, a sufficient stronger condition is equality
+of the joint laws of the next block and immediate reward
+given the detailed current state, with a Markov reward
+kernel.
+
+\paragraph{Baseball interpretation.}
+An eight- or ten-coordinate state can conceal batter and pitcher
+identity. A four-coordinate state conceals still more. Two
+detailed states with the same base-out configuration need not
+have equal probabilities of moving to another base-out
+configuration. For example, different counts, pitchers or
+batters can change the chance of an out or a walk. This
+motivates asking whether a proposed state representation
+admits a useful approximately aggregated model.
+
+We do not estimate a detailed transition kernel here or
+test \eqref{eq:lumpability}. Even if a detailed chain could be
+specified, our empirical future-run comparisons concern rewards
+and selected samples, not direct tests of the block sums.
+The fitted 24-state model in Chapter~\ref{ch:markov} is a
+deliberate statistical approximation; its flow identity holds
+without assuming the original process is Markovian.

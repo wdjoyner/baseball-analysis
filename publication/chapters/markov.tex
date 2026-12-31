@@ -16,6 +16,110 @@ of baseball have a long history \cite{BukietHaroldPalacios1997}.
 We use the validated event data to build two distinct estimates
 of future runs and investigate their relationship.
 
+\section{Legal and observed state graphs}
+
+The first edition defined the \emph{baseball states graph}
+on the 24 base-out states using legal at-bats as transitions
+and resetting at the third out. It reported 182 edges
+\cite{Joyner2024}. We could not reproduce that count.
+The exact feasible graph depends on the rules, event unit
+and reset convention.
+
+A useful combinatorial relaxation treats a completed plate
+appearance as an assignment of destinations to the batter
+and each existing runner. A runner may stay on a base,
+advance, score, or be put out, but cannot retreat to a lower
+base. The batter reaches first or beyond, scores, or is out.
+No two surviving runners may occupy the same base, and the
+out count cannot exceed three. For every initial state we
+enumerate all such assignments, recording an ordered pair
+of base-out states if fewer than three outs result, or an
+edge to a separate terminal vertex otherwise.
+
+This relaxed model gives 274 nonterminal ordered pairs,
+including 24 self-loops, and 19 pairs with terminal successor.
+These are combinatorially permitted assignments, not a
+certification that each assignment can occur under every
+baseball rule. In particular, the enumeration does not
+enforce all force-play, scoring or runner-order constraints.
+Nor does it identify third-out transitions with resets, as
+the historical graph did.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrr}
+\toprule
+Graph & Nonterminal pairs & Terminal pairs\\
+\midrule
+Relaxed destination model & 274 & 19\\
+Observed batter events & 267 & 17\\
+All observed analytical events & 268 & 17\\
+\bottomrule
+\end{tabular}
+\caption{Distinct ordered pairs of states, including self-loops.
+Error labels are ignored here. The observations use all four
+seasons, not just the completed regulation half-innings used
+for run expectancy.}
+\label{tab:graph-support}
+\end{table}
+
+All 267 observed nonterminal batter-event pairs and all 17
+terminal batter-event pairs belong to the relaxed enumeration.
+The same inclusion holds for all analytical events in these
+seasons. The count is reproducible with
+\path{publication/audit_state_graph.py} and the validated
+event archive. Table~\ref{tab:graph-support} should not be
+compared directly to the historical 182-edge count without
+fixing the original conventions.
+
+\subsection{The historical 35\% Rule}
+
+The historical rule concerned the frequency of empty-base
+plays resulting in an out. In the first edition's Baltimore
+2023 table (Figure 2.13), three listed joint frequencies
+sum to \(15.7+12.8+9.70=38.2\%\), using the rounded values.
+
+Let \(N\) count all analytical events. Let \(A_o\) count
+events starting with empty bases and \(o\) outs and ending
+with empty bases and one more out, or with a terminal
+successor if \(o=2\). Define
+\[
+ f_o=A_o/N,\qquad f=\sum_{o=0}^2 f_o .
+\]
+This is a joint frequency. It differs from the conditional
+frequency given empty bases. The historical rule is
+re-estimated below using the current all-event population.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+Population & \(f_0\) & \(f_1\) & \(f_2\) & Total\\
+\midrule
+MLB 2023 & 15.93 & 11.74 & 9.41 & 37.08\\
+MLB 2024 & 16.24 & 12.03 & 9.71 & 37.99\\
+MLB 2025 & 16.14 & 11.94 & 9.57 & 37.66\\
+MLB 2026 & 16.03 & 11.81 & 9.40 & 37.25\\
+MLB pooled & 16.09 & 11.88 & 9.53 & 37.49\\
+Baltimore home 2023 & 16.47 & 12.61 & 9.89 & 38.98\\
+\bottomrule
+\end{tabular}
+\caption{Joint transition frequencies in percent. Totals
+are rounded independently of the components.}
+\label{tab:35-rule}
+\end{table}
+
+In the pooled data, the three counts are 122,056, 90,158
+and 72,276, totaling 284,490 of 758,762 events. Thus the
+joint frequency is \(37.49\%\). Given an empty-base event,
+the corresponding conditional frequency is
+\(284490/414138\), or \(68.69\%\). It refers to the specified
+transitions, not a probability defined over randomly chosen
+batters. The historical 35 percent figure is a
+rough approximation, about 2.5 percentage points below the
+pooled estimate. The updated Baltimore frequency is based
+on the revised event extraction, not the original data vintage.
+
 \section{A directed graph of the half-inning}
 
 The vertex set is \(\mathcal S\cup\{\partial\}\), where
@@ -145,11 +249,11 @@ quantity, defined under baseball's scoring rules.
 \section{Fitting an absorbing Markov model}
 \label{sec:markov-fit}
 
-A Markov model supposes that the distribution of the next state,
-conditional on the current state, does not depend on the previous
-history. A time-homogeneous fitted model uses the same transition
-probabilities on every visit. We do not assume that this property
-holds literally for MLB games.
+We now fit a homogeneous absorbing Markov chain in the sense of
+Section~\ref{sec:markov-definition}. As Section~\ref{sec:lumpability}
+explains, projecting a more detailed model need not preserve its
+Markov property. We do not assume that the actual MLB event process
+is Markovian on these 24 states.
 
 Let \(n_{st}\) count transitions from \(s\) to \(t\), combining
 the two error labels. Let \(a_s\) be the total immediate runs

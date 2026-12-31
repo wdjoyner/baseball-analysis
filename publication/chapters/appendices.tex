@@ -39,6 +39,16 @@ difference is one percentage point and the risk ratio is two.
 Neither calculation identifies why the risks differ.
 
 \section*{Glossary}
+\paragraph{Infinity play.} A recorded play that leaves the chosen game-state encoding unchanged.
+Its graph edge is a self-loop. A foul error may be an infinity play
+for the eight-coordinate state while changing the count in the
+extended state.
+
+\paragraph{Strong lumpability.} The condition under which projecting a homogeneous Markov chain
+gives the same homogeneous reduced transition matrix for every
+initial distribution. It holds when all detailed states in a block
+assign equal total probability to each destination block.
+
 \paragraph{Exposure.} The number of analytical events in a specified
 population or state. It is the denominator of an empirical risk and
 is not necessarily the number of fielding opportunities.
@@ -71,6 +81,180 @@ whereas the empirical potential need not satisfy that equation.
 
 \chapter{Retrosheet event examples}
 \label{app:events}
+
+\section{Reading a Retrosheet record}
+\label{sec:retrosheet-tutorial}
+
+This tutorial expands the introduction in Chapter~\ref{ch:states}
+and restores the notation used in the first edition. It is
+not a replacement for the complete specification
+\cite{Retrosheet}. The examples below are from the historical
+book \cite{Joyner2024}, except where marked as schematic;
+Claude's referee check located each quoted historical record verbatim
+in the current 2023 event files. The state trace later in this
+appendix is separately validated against the transition extraction.
+
+\subsection{Game identifiers and lineups}
+
+The game identifier \texttt{BAL202304070} consists of
+the designated home-club code BAL, the date 20230407
+(year, month, day), and a final game-number digit.
+A single game normally has digit 0; doubleheaders use
+1 and 2. A \texttt{version} record identifies the format
+version. An \texttt{info} record associates a named field
+with its value; for example \texttt{info,temp,55}
+records a temperature of 55 degrees Fahrenheit.
+Comments (\texttt{com}) may explain unusual plays or
+other circumstances.
+
+The \texttt{start} and \texttt{sub} records describe
+lineup entries using a player identifier, player name,
+team, batting-order slot and position code. For instance,
+\begin{quote}\small
+\verb|start,kremd001,"Dean Kremer",1,0,1|
+\end{quote}
+designates Baltimore's starting pitcher, with batting
+slot 0 (not in the batting order). A player identifier
+is an eight-character code; it should be treated as
+an identifier rather than reconstructed from the name.
+The batting-order slots normally run from 1 to 9.
+The standard position codes are as follows.
+
+\begin{center}
+\begin{tabular}{rlrl}
+\toprule
+1 & Pitcher & 7 & Left field\\
+2 & Catcher & 8 & Center field\\
+3 & First base & 9 & Right field\\
+4 & Second base & 10 & Designated hitter\\
+5 & Third base & 11 & Pinch hitter\\
+6 & Shortstop & 12 & Pinch runner\\
+\bottomrule
+\end{tabular}
+\end{center}
+Codes 11 and 12 describe substitution roles, not
+defensive positions. A player may be listed as both
+starting pitcher and designated hitter under modern rules.
+
+\subsection{A play record and its three event components}
+
+The record
+\begin{quote}\small
+\verb|play,2,1,haysa001,00,X,FC4/G34.3-H;1-2(E4);B-1|
+\end{quote}
+from the first edition describes an Austin Hays play in the
+2023 Baltimore home opener.
+The six fields after \texttt{play} give the inning,
+batting side, batter identifier, count, pitch sequence
+and event. The count \texttt{00} is zero balls and
+zero strikes; \texttt{X} denotes a pitch put in play.
+The last field has three components:
+\begin{center}
+\begin{tikzpicture}[font=\small]
+\node[draw,rounded corners,fill=blue!6] (p) at (0,0)
+ {\texttt{FC4}};
+\node[draw,rounded corners,fill=orange!10] (m) at (2.2,0)
+ {\texttt{/G34}};
+\node[draw,rounded corners,fill=teal!9] (a) at (5.6,0)
+ {\texttt{.3-H;1-2(E4);B-1}};
+\node[below=3mm of p] {Basic play};
+\node[below=3mm of m] {Modifier};
+\node[below=3mm of a] {Runner advances};
+\end{tikzpicture}
+\end{center}
+Here FC4 denotes a fielder's choice involving the second
+baseman; G34 specifies a ground ball location between
+first and second. The runner on third scores, the runner
+on first reaches second with an error charged to position
+4, and the batter reaches first. No out is recorded in
+the listed advances. The scoring and runner consequences
+must be read together, not inferred from the basic play
+alone.
+
+A slash introduces each modifier, a period introduces
+runner advances, and semicolons separate advances.
+The labels B, 1, 2, 3 identify the batter and the three
+possible starting runners; H is the destination home.
+A hyphen denotes a successful advance and X an attempted
+advance coded as an out, subject to the parenthetical
+fielding and error details. Thus \texttt{1-2} advances
+a runner to second, while \texttt{1X2(26)} ordinarily
+records an out at second with catcher and shortstop
+participating. A walk normally implies the batter
+reaches first even if the advance is not repeated.
+
+\subsection{Pitch sequences and location codes}
+
+Selected pitch symbols include B (ball), C (called strike),
+S (swinging strike), F (foul), P (pitchout), and X (ball
+in play). Digits 1, 2, 3 in the pitch field mark pickoff
+throws; a preceding plus indicates a catcher throw.
+An asterisk indicates a blocked pitch; a greater-than
+sign indicates a runner going on the following pitch.
+A period can separate portions of the pitch sequence
+when a non-batter event interrupts the plate appearance.
+Unknown counts or missing pitch sequences are not
+zero-pitch plate appearances. Modern pitch-timer events
+also have their own codes.
+
+The same letter has different meanings in different
+fields. S is a swinging strike in the pitch field but
+a single in the basic event field. A fielding sequence
+such as 63 describes shortstop to first base, whereas
+a location code in a modifier describes the area of
+the field. Figure~\ref{fig:field-positions} shows the
+standard nine defensive positions. It is a schematic,
+not the full Retrosheet location grid; consult the
+location-code chart linked from the specification.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=.9,every node/.style={font=\small}]
+\draw[thick] (0,0)--(-2.6,2.6)--(0,5.2)--(2.6,2.6)--cycle;
+\draw[gray] (0,0)--(-4.2,4.2) (0,0)--(4.2,4.2);
+\draw[gray] (-4.2,4.2) arc[start angle=135,end angle=45,radius=5.94];
+\foreach \x/\y in {-2.6/2.6,0/5.2,2.6/2.6}
+ {\filldraw[fill=white] (\x,\y) rectangle ++(.13,.13);}
+\foreach \x/\y/\p in {0/2.1/1,0/-.4/2,2.15/3.1/3,1.25/4.4/4,-2.15/3.1/5,-1.25/4.4/6,-3.2/5.0/7,0/6.0/8,3.2/5.0/9}
+ {\node[draw,circle,fill=white,inner sep=2pt] at (\x,\y) {\p};}
+\end{tikzpicture}
+\caption{Schematic defensive positions. The numbered circles
+are fielders, not the precise Retrosheet hit-location regions.}
+\label{fig:field-positions}
+\end{figure}
+
+\subsection{An interrupted plate appearance and a substitution}
+
+The first edition includes two records for Cedric Mullins
+in the sixth inning of the 2023 Baltimore home opener:
+\begin{quote}\small
+\verb|play,6,1,mullc002,02,.1C+1FF>P,SB2|\\
+\verb|play,6,1,mullc002,22,.1C+1FF>P.BX,63/G6.2-3|
+\end{quote}
+The first event is a stolen base, not a completed plate
+appearance. The same batter remains at the plate; the
+second event records a groundout to shortstop and the
+runner advancing from second to third. The example
+illustrates why the event population is not simply
+the set of plate appearances.
+
+A no-play record (NP) marks a lineup change without
+counting as an analytical event. \FloatBarrier
+The original example of the ninth-inning substitution reads:
+\begin{quote}\small
+\verb|play,9,0,volpa001,00,.,NP|\\
+\verb|sub,bautf001,"Felix Bautista",1,0,1|\\
+\verb|play,9,0,volpa001,02,..SCS,K|
+\end{quote}
+The home club changes pitchers before the visiting
+batter strikes out. A \texttt{radj} record may instead
+place a runner on base at the start of an extra inning.
+Finally, \texttt{data,er,kremd001,4} records four earned
+runs charged to Dean Kremer. Earned-run attribution
+is distinct from counting runs on error-containing events.
+
+\FloatBarrier
+\section{A validated opening state trace}
 
 The historical book includes an extensive example of the Orioles'
 2023 home opener. Here we show a compact trace of the first nine
