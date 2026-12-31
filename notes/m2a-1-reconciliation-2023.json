@@ -1,0 +1,43 @@
+{
+  "source_commit": "75252bc20d5ade2d20545168b9d7d0c5d31293c0",
+  "workflow_run": 52970049411,
+  "artifact_id": 18331118551,
+  "printed_ledger_rows": 2482,
+  "current_error_plays": 2483,
+  "unique_matches": 2466,
+  "printed_only": 4,
+  "current_only": 5,
+  "ambiguous_keys": 11,
+  "ambiguous_printed": 12,
+  "ambiguous_current": 12,
+  "matched_run_differences": 29,
+  "matched_run_delta": 37,
+  "matched_state_differences": 11,
+  "matched_side_differences": 24,
+  "matched_position_absent": 0,
+  "matched_multiple_errors": 31,
+  "matched_extra_inning_side_differences": 24,
+  "unmatched_current_opening_events": 0,
+  "unmatched_current_extra_innings": 0,
+  "printed_cells": 1567,
+  "different_cells": 251,
+  "difference_evidence": {
+    "matched_event_credit_state_or_score": 128,
+    "printed_table_vs_ledger": 86,
+    "printed_table_vs_ledger;matched_event_credit_state_or_score": 35,
+    "printed_table_vs_ledger;unmatched_or_ambiguous_events": 2
+  },
+  "extraction_warnings": [],
+  "ledger_warnings": [
+    "HOU 20230602 25: incomplete printed fielder list",
+    "NYA 20230528 23: incomplete printed fielder list",
+    "SFN 20230611 44: incomplete printed block"
+  ],
+  "expected_absent_table": "LAN position table, chapter 17",
+  "run_table_decomposition": {
+    "total": 109,
+    "table_gap": 71,
+    "matched_change": 37,
+    "unmatched_change": 1
+  }
+}
