@@ -20,6 +20,26 @@ The information used here was obtained free of charge from and is
 copyrighted by Retrosheet. Interested parties may contact Retrosheet
 at 20 Sunset Rd., Newark, DE 19711.
 
+## Compile the book from a fresh clone
+
+The generated LaTeX tables, figures, macros and manifests for the
+2023–2026 edition are committed in `publication/generated/`.
+No Python analysis, Chadwick installation or data download is
+required to compile the PDFs. PGFPlots 1.16 or newer is supported.
+
+    cd publication
+    pdflatex -interaction=nonstopmode -halt-on-error book.tex
+    pdflatex -interaction=nonstopmode -halt-on-error book.tex
+    pdflatex -interaction=nonstopmode -halt-on-error book.tex
+    pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
+    pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
+
+Do not edit generated fragments manually. To regenerate from validated
+data, move the existing generated directory aside first, or choose
+a new output directory. The generators refuse to overwrite existing
+outputs; CI regenerates from the pinned archives and compares the
+result with the committed snapshot.
+
 ## Historical documentation
 
 Baseball sabermetric functions, in python/sagemath (sagemath.org)

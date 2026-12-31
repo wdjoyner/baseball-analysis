@@ -36,7 +36,14 @@ jobs:
           path: validated
       - name: Generate LaTeX
         run: |
+          # Regenerate in a fresh directory; the checkout includes a frozen snapshot.
+          if [ -d publication/generated ]; then
+            mv publication/generated "$RUNNER_TEMP/committed-generated"
+          fi
           python publication/generate.py validated/database validated/comparisons publication/generated
+          if [ -d "$RUNNER_TEMP/committed-generated" ] && [ "${{ inputs.run_id || '52976103224' }}" = 52976103224 ]; then
+            diff -r -x book "$RUNNER_TEMP/committed-generated" publication/generated
+          fi
           cat publication/generated/macros.tex
       - name: Install TeX and PDF inspection tools
         run: |
