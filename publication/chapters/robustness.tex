@@ -20,6 +20,14 @@ N denotes contact events.}
 \end{table}
 Table~\ref{tab:contact} shows that the association persists at all
 three out counts, though the two-out difference is smaller.
+\begin{figure}[htbp]
+\centering
+\input{generated/book/contact-plot.tex}
+\caption{Contact-event error probabilities by number of outs and
+occupancy. The bars are descriptive rates, not adjusted estimates.}
+\label{fig:contact}
+\end{figure}
+Figure~\ref{fig:contact} presents the same comparison visually.
 The modern out-type analogue in the companion data further
 restricts batter events to primary codes 2, 3 and 18, excluding
 sacrifice hits, and counts primary reach-on-error separately.
@@ -134,8 +142,15 @@ value would not be clipped to create an interval.
 in error probabilities between lone first and empty bases.}
 \label{tab:dependence}
 \end{table}
+\begin{figure}[htbp]
+\centering
+\input{generated/book/dependence-plot.tex}
+\caption{The same pooled point estimate with three approximate
+covariance-based intervals.}
+\label{fig:dependence}
+\end{figure}
 The positive difference persists in the three specifications
-(Table~\ref{tab:dependence}). Omitting each franchise in turn
+(Table~\ref{tab:dependence} and Figure~\ref{fig:dependence}). Omitting each franchise in turn
 gives differences ranging from \LeaveLow\ to \LeaveHigh\
 percentage points. These are influence diagnostics, not proof
 of independence or a definitive small-sample inference with
