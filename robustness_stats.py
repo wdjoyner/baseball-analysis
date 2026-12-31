@@ -235,15 +235,50 @@ def clustered_contrast(counts,meta):
 
 
 def re_model(edges,future):
-    """Empirical potential and exact sample Bellman residual."""
+    """Observed expectancy and fitted Markov expectancy are distinct.
+
+    Edge value records: count, runs on play, sum of later runs.
+    Exact suffix conservation uses edge-conditional later runs, not
+    the marginal expectancy at the successor state.
+    """
     exp={s:future[s][1]/future[s][0] for s in STATES}
     exp[TERMINAL]=0.
-    total=defaultdict(float)
-    for (s,t,e),(n,r) in edges.items():
-        total[s]+=r+n*(exp[t]-exp[s])
-    if max(abs(total[s]) for s in STATES)>1e-7:
-        raise ValueError("Empirical Bellman residual failed")
-    return exp
+    totals=defaultdict(lambda:[0,0])
+    for (s,t,e),(n,r,later) in edges.items():
+        totals[s][0]+=n
+        totals[s][1]+=r+later
+        if t==TERMINAL and later:
+            raise ValueError("Terminal edge has future runs")
+    if any(tuple(totals[s])!=tuple(future[s]) for s in STATES):
+        raise ValueError("Suffix conservation failed")
+    # Empirical P and mean rewards for a fitted absorbing Markov chain.
+    # Solve (I-P)R = reward, pivoting to avoid avoidable roundoff.
+    matrix=[[float(i==j) for j in STATES]+[0.] for i in STATES]
+    for (s,t,e),(n,r,later) in edges.items():
+        if t!=TERMINAL:
+            matrix[s][t]-=n/future[s][0]
+        matrix[s][-1]+=r/future[s][0]
+    for i in STATES:
+        pivot=max(range(i,24),key=lambda k:abs(matrix[k][i]))
+        if abs(matrix[pivot][i])<1e-12:
+            raise ValueError("Singular fitted Markov system")
+        matrix[i],matrix[pivot]=matrix[pivot],matrix[i]
+        d=matrix[i][i]
+        matrix[i]=[x/d for x in matrix[i]]
+        for j in STATES:
+            if i!=j:
+                a=matrix[j][i]
+                matrix[j]=[x-a*y for x,y in zip(matrix[j],matrix[i])]
+    fitted={s:matrix[s][-1] for s in STATES}
+    fitted[TERMINAL]=0.
+    residual=defaultdict(float)
+    fit_residual=defaultdict(float)
+    for (s,t,e),(n,r,later) in edges.items():
+        residual[s]+=r+n*(exp[t]-exp[s])
+        fit_residual[s]+=r+n*(fitted[t]-fitted[s])
+    if max(abs(fit_residual[s])/future[s][0] for s in STATES)>1e-10:
+        raise ValueError("Fitted Markov Bellman residual failed")
+    return exp,fitted,{s:residual[s]/future[s][0] for s in STATES}
 
 
 def analyze(output,inputs):
@@ -253,7 +288,7 @@ def analyze(output,inputs):
     analog=defaultdict(lambda:[0,0,0])
     gamecounts=defaultdict(lambda:[0,0,0,0])
     meta={}
-    edges=defaultdict(lambda:[0,0])
+    edges=defaultdict(lambda:[0,0,0])
     future=defaultdict(lambda:[0,0])
     eligible_errors=Counter()
     totals=Counter()
@@ -283,7 +318,7 @@ def analyze(output,inputs):
                     a=analog[label,s,r["analogue"]];a[0]+=1;a[1]+=int(r["roe"]);a[2]+=e
                 if r["re_eligible"]=="1":
                     f=future[label,s];f[0]+=1;f[1]+=runs+later
-                    a=edges[label,s,t,e];a[0]+=1;a[1]+=runs
+                    a=edges[label,s,t,e];a[0]+=1;a[1]+=runs;a[2]+=later
                     eligible_errors[label]+=e
         if any(count[k]!=m[k] for k in ("plays","error_plays")):
             raise ValueError("Extract totals mismatch")
@@ -332,18 +367,18 @@ def analyze(output,inputs):
     for y in labels:
         es={(s,t,e):v for (label,s,t,e),v in edges.items() if label==y}
         fs={s:future[y,s] for s in STATES}
-        re=re_model(es,fs)
+        re,fitted,residual=re_model(es,fs)
         for s in STATES:
-            re_rows.append([y,s,*fs[s],re[s]])
-        for (s,t,e),(n,r) in sorted(es.items()):
-            edge_rows.append([y,s,t,e,n,r,r/n+re[t]-re[s]])
+            re_rows.append([y,s,*fs[s],re[s],fitted[s],residual[s]])
+        for (s,t,e),(n,r,later) in sorted(es.items()):
+            edge_rows.append([y,s,t,e,n,r,later,r/n+re[t]-re[s]])
         for e in (0,1):
             n=sum(v[0] for k,v in es.items() if k[2]==e)
             r=sum(v[1] for k,v in es.items() if k[2]==e)
             val=sum(v[1]+v[0]*(re[k[1]]-re[k[0]]) for k,v in es.items() if k[2]==e)
             value_rows.append([y,e,n,r,r/n,val,val/n])
-    write_csv(output/"run_expectancy.csv",["season","state","plays","future_runs_including_play","re"],re_rows)
-    write_csv(output/"transitions.csv",["season","start","end","error","plays","runs","mean_re24"],edge_rows)
+    write_csv(output/"run_expectancy.csv",["season","state","plays","future_runs_including_play","re","markov_re","empirical_bellman_residual"],re_rows)
+    write_csv(output/"transitions.csv",["season","start","end","error","plays","runs","later_runs","mean_re24"],edge_rows)
     write_csv(output/"re24_summary.csv",["season","error","plays","runs","mean_immediate_runs","sum_re24","mean_re24"],value_rows)
     info=dict(seasons=labels[:-1],games=len(meta),plays=totals["plays"],error_plays=totals["error_plays"],
         pooled_decomposition=summary[-4],pooled_dependence=robust,
