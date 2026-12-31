@@ -11,7 +11,7 @@ The mathematical idea is to assign a value to each state,
 then evaluate changes in that value.
 
 Run expectancy and the RE24 framework are established
-sabermetric tools \cite{FanGraphsRE24}; absorbing Markov models
+sabermetric tools \cite{Lindsey1963,FanGraphsRE24}. Absorbing Markov models
 of baseball have a long history \cite{BukietHaroldPalacios1997}.
 We use the validated event data to build two distinct estimates
 of future runs and investigate their relationship.
@@ -24,7 +24,7 @@ The vertex set is \(\mathcal S\cup\{\partial\}\), where
 transition has an initial state \(s\), successor \(t\), error label
 \(e\in\{0,1\}\), and immediate runs \(r\). Aggregate edges of the
 same triple \((s,t,e)\) to obtain frequency and reward totals.
-This is a labelled directed multigraph: two labels can connect
+This is a labeled directed multigraph: two labels can connect
 the same ordered pair of vertices. Self-loops are allowed.
 
 \begin{figure}[htbp]
@@ -43,7 +43,7 @@ the same ordered pair of vertices. Self-loops are allowed.
 \draw[->,dashed] (c)--(z);
 \draw[->,dashed] (d)--(z);
 \end{tikzpicture}
-\caption{Illustrative subgraph of possible transitions. Error-labelled
+\caption{Illustrative subgraph of possible transitions. Error-labeled
 edges are orange; dashed arrows stand for subsequent paths to the
 third out, not single-play transitions.}
 \label{fig:transition-graph}
@@ -65,6 +65,10 @@ it does not estimate uncensored future runs for an unfinished
 half-inning. There are \REPlays\ eligible events, including
 \REErrors\ error plays. We exclude \REExcluded\ events from
 the all-event population of Chapter~\ref{ch:error-statistics}.
+Restricting the same calculation to completed half-innings in innings
+1--8 changes the pooled state expectancy values by at most \ShortREGap\
+runs. This is a sensitivity comparison, not an adjustment for the
+selection of completed ninth innings.
 
 For each visit to state \(s\), let \(F\) count the runs on
 the current play and all subsequent plays in its half-inning.
@@ -187,16 +191,16 @@ and checks the fitted residual. The data include all 24 states.
 The fitted potential has an appealing property that is not
 an assumption about the baseball process.
 
-\paragraph{Proposition.}
+\begin{proposition}[Flow identity]\label{prop:flow}
 For a finite collection of \(H>0\) completed half-innings,
-each starting at \(s_0=(0,0,0,0)\), with all transient states
-visited, the fitted Markov expectancy at \(s_0\) equals the
-observed mean runs per completed half-inning:
-\[
+each starting at \(s_0=(0,0,0,0)\), suppose all transient states
+are visited. By the absorption argument in Section~\ref{sec:markov-fit},
+\(I-P\) is invertible, and
+\begin{equation}\label{eq:flow}
  M(s_0)=\frac{\sum_s a_s}{H}.
-\]
-
-\paragraph{Proof.}
+\end{equation}
+\end{proposition}
+\begin{proof}
 Every visit either starts a half-inning or arrives along a
 preceding edge. Flow conservation gives
 \[
@@ -209,7 +213,8 @@ With \(n\) the column vector of state-visit counts and
 \]
 Multiplying on the right by \(M\), and using \((I-P)M=b\),
 gives \(HM(s_0)=n^\top b=\sum_s a_s\).
-The final sum counts each observed run once. \(\square\)
+The final sum counts each observed run once.
+\end{proof}
 
 Our independent data audit counts \REHalves\ completed
 regulation half-innings with \RERuns\ runs, giving
@@ -218,6 +223,12 @@ initial value. The empirical state-visit average is instead
 \REInitial. A state may be revisited; for example, a leadoff
 home run leaves the bases empty with no outs, and the next
 visit to \(s_0\) is not the start of a new half-inning.
+In fact, the \REHalves\ opening visits have mean future runs
+\InitialMean, whereas the \RevisitN\ revisits have mean future runs
+\RevisitMean. The empirical state-visit average mixes these two
+populations. This is a descriptive example of information lost in the
+projection, without assuming that the home run itself caused the
+difference.
 
 The aggregate of realized RE24 using \(R\) is
 \(H(M(s_0)-R(s_0))\), or \FlowRETotal\ runs in our data.
@@ -294,12 +305,17 @@ not independent games.}
 \label{tab:arrival}
 \end{table}
 
-Table~\ref{tab:arrival} gives a concrete example of information
+Table~\ref{tab:arrival} gives a tentative example of information
 not represented in the two base-out states. The pooled observed
-mean after an error-labelled arrival is \ArrivalErrorMean\
+mean after an error-labeled arrival is \ArrivalErrorMean\
 runs, versus \ArrivalNonerrorMean\ after a non-error arrival:
-a difference of \ArrivalGap\ runs. This is an exploratory
-comparison of conditional sample means. It is not a calibrated
+a difference of \ArrivalGap\ runs. The game-cluster standard error
+is \ArrivalSE\ runs (pointwise normal 95\% interval \ArrivalCI).
+The annual differences are heterogeneous, with 2025 supplying much
+of the pooled difference. The error-labeled group includes
+\InterferenceArrivals\ catcher's-interference arrivals, while the
+non-error group includes walks and hit batters as well as hits.
+This is an exploratory comparison of conditional sample means. It is not a calibrated
 test of the Markov property, and does not establish that an
 error causes more subsequent runs than a clean arrival.
 Different batters, pitchers and game conditions may contribute
