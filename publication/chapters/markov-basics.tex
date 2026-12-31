@@ -1,0 +1,108 @@
+\section{Stochastic processes and Markov chains}
+\label{sec:markov-definition}
+
+We first distinguish a mathematical model from the sequence of
+events that actually occurs in a baseball game.
+
+\begin{definition}[Discrete-time stochastic process]
+Let \((\Omega,\mathcal F,\mathbb P)\) be a probability space and
+let \(D\) be a finite or countable set. A discrete-time stochastic
+process with state space \(D\) is a sequence of random variables
+\(X_0,X_1,\ldots\), all defined on that probability space and
+taking values in \(D\). A state is an element of \(D\).
+A sample path is the sequence of values obtained for one outcome
+in \(\Omega\).
+\end{definition}
+
+Here time is an integer index, not necessarily elapsed clock time.
+In a baseball model it might index pitches, completed plate
+appearances, or recorded events. These choices define different
+processes. Throughout the empirical chapters our index advances
+by one analytical event (a Retrosheet play record other than NP),
+not necessarily by one batter or pitch.
+
+\begin{definition}[Markov property]
+A discrete-time process is a Markov chain if
+\begin{equation}\label{eq:markov-property}
+\begin{aligned}
+ &\mathbb P(X_{n+1}=t\mid X_0=x_0,\ldots,X_n=x)\\
+ &\qquad=\mathbb P(X_{n+1}=t\mid X_n=x)
+\end{aligned}
+\end{equation}
+for every \(n\geq0\) and every history of positive probability.
+\end{definition}
+
+The future one-step distribution depends on the current state
+rather than the path by which the process reached it. This does
+not mean successive states are independent.
+
+\begin{definition}[Time homogeneity]
+A Markov chain is time homogeneous if there exists a single
+family \(P_{xt}\) satisfying
+\[
+ \mathbb P(X_{n+1}=t\mid X_n=x)=P_{xt}
+\]
+whenever the conditioning event has positive probability.
+For a finite state space \(D\), the matrix \(P=(P_{xt})\)
+is called the transition matrix.
+\end{definition}
+
+Rows index current states and columns index successor states.
+The entries are nonnegative and \(\sum_tP_{xt}=1\);
+such a matrix is called \emph{row-stochastic}. If its columns
+also sum to one it is doubly stochastic, an extra condition
+not required of a Markov chain. With a row vector \(\lambda\)
+of initial probabilities, the distribution after \(n\) steps
+is \(\lambda P^n\), by the law of total probability.
+
+A directed graph consists of vertices and ordered pairs of
+vertices called directed edges. An edge from a vertex to itself
+is a self-loop. A weighted directed graph assigns a weight to
+each edge. A finite homogeneous Markov chain has a natural
+weighted directed graph with vertex set \(D\) and edge \(x\to t\)
+of weight \(P_{xt}\) precisely when \(P_{xt}>0\).
+
+\begin{definition}[Absorbing state]
+A state \(z\) is absorbing if \(P_{zz}=1\); after arrival at
+\(z\) the process cannot leave it. In a finite absorbing model
+with eventual absorption from every other state, those other
+states are transient. The submatrix on transient states has
+row sums at most one and is called substochastic.
+\end{definition}
+
+For a simple illustration, consider
+\[
+ P=\begin{pmatrix}
+ 1/2&1/2&0\\
+ 0&1/3&2/3\\
+ 0&0&1
+ \end{pmatrix}
+\]
+with states \(A,B,C\). The chain may stay at \(A\), proceed to
+\(B\), or eventually arrive at \(C\), where it remains. The
+probability of arriving at \(C\) in two steps starting from
+\(A\) is \((P^2)_{AC}=(1/2)(2/3)=1/3\).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,every node/.style={font=\small}]
+\node[draw,circle,minimum size=9mm] (a) at (0,0) {$A$};
+\node[draw,circle,minimum size=9mm] (b) at (3,0) {$B$};
+\node[draw,circle,minimum size=9mm,fill=gray!15] (c) at (6,0) {$C$};
+\draw[->] (a) to[loop above] node[above] {$1/2$} (a);
+\draw[->] (b) to[loop above] node[above] {$1/3$} (b);
+\draw[->] (c) to[loop above] node[above] {$1$} (c);
+\draw[->] (a)--node[above] {$1/2$} (b);
+\draw[->] (b)--node[above] {$2/3$} (c);
+\end{tikzpicture}
+\caption{A three-state homogeneous Markov chain. The shaded
+vertex is absorbing. The graph weights are transition
+probabilities, not observed counts.}
+\label{fig:elementary-chain}
+\end{figure}
+
+A probability model must specify both its state variables and
+its transition law. The actual baseball event sequence is not
+assumed to satisfy \eqref{eq:markov-property}. In particular,
+even if a more detailed model is Markovian, its projection to
+a smaller state space need not be Markovian.
