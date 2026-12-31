@@ -38,29 +38,30 @@ It does not replicate Ruane's expanded historical coding.
 
 \subsection{An exact decomposition}
 
-Partition the analytical events into six mutually exclusive
+The code permits six mutually exclusive
 types \(T\): ground contact, airborne contact, contact of unknown
 type, strikeout, other batter event, and non-batter event.
 The last category includes runner-only events and non-batter
-foul errors. Unknown classifications are retained.
+foul errors. The unknown-contact category is empty in all four
+seasons, leaving five observed types.
 For the sets of states \(A,B\subset\mathcal S\), write
 \[
- \pi_{Gt}=\widehat P(T=t\mid S\in G),\qquad
+ \alpha_{Gt}=\widehat P(T=t\mid S\in G),\qquad
  p_{Gt}=\widehat P(\mathcal E\mid S\in G,T=t),
  \quad G\in\{A,B\}.
 \]
 Here \(A\) means empty bases and \(B\) a lone runner on first,
 pooling outs. The law of total probability gives
 \[
- p_G=\sum_t\pi_{Gt}p_{Gt}.
+ p_G=\sum_t\alpha_{Gt}p_{Gt}.
 \]
 A term with zero exposure contributes zero to this sum, without
 defining its conditional risk. On common support, simple algebra
 gives the symmetric rate decomposition of Kitagawa \cite{Kitagawa1955}
 \begin{align*}
- \pi_{Bt}p_{Bt}-\pi_{At}p_{At}
- &= (\pi_{Bt}-\pi_{At})\frac{p_{At}+p_{Bt}}{2}\\
- &\quad+\frac{\pi_{At}+\pi_{Bt}}{2}(p_{Bt}-p_{At}).
+ \alpha_{Bt}p_{Bt}-\alpha_{At}p_{At}
+ &= (\alpha_{Bt}-\alpha_{At})\frac{p_{At}+p_{Bt}}{2}\\
+ &\quad+\frac{\alpha_{At}+\alpha_{Bt}}{2}(p_{Bt}-p_{At}).
 \end{align*}
 The first term is associated with different type shares; the
 second with different risks within types. Types supported in
@@ -70,27 +71,54 @@ accounting decomposition of the empirical risk difference.
 
 \begin{table}[htbp]
 \centering\small
-\resizebox{\linewidth}{!}{\input{generated/book/decomposition.tex}}
-\caption{Symmetric decomposition of the pooled all-event risk
-difference. Signed components are in percentage points. Independent
-rounding of the components can make their displayed sum differ
-from the rounded total.}
+\resizebox{\linewidth}{!}{\input{generated/book/type-counts.tex}}
+\caption{Pooled exposure N, error plays EP and risk by type for
+empty bases and a lone runner on first, pooling outs.}
+\label{tab:types}
+\end{table}
+
+Ordinary foul balls are recorded as pitches, not separate analytical
+events. Foul errors (FLE) are separate events \cite{Retrosheet}.
+All \EmptyNonbatterN\ empty-base non-batter events were foul errors,
+so their observed error risk is 100\% (Table~\ref{tab:types}).
+The unrestricted symmetric decomposition therefore produces large,
+opposing components (\CompositionPP\ and \WithinPP\ percentage
+points) driven by this logging asymmetry, not by comparable fielding
+opportunities.
+
+A more informative all-event accounting is to split the error numerator
+into non-batter and batter contributions while keeping the same full
+exposure denominator in each state:
+\begin{equation}\label{eq:numerator-split}
+ \underbrace{\DifferencePP}_{\text{total}}
+ =\underbrace{\SplitRunner}_{\text{non-batter}}
+ +\underbrace{\SplitBatter}_{\text{batter}}
+ \qquad\text{(percentage points).}
+\end{equation}
+These are signed contributions to an observed risk difference, not
+causal fractions. Non-batter events include steals, pickoffs and other
+runner events as well as foul errors.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/decomposition.tex}
+\caption{Symmetric decomposition restricted to batter and contact
+events. Each row uses its own population denominator. Independently
+rounded components may differ from the displayed total.}
 \label{tab:composition}
 \end{table}
 
-The two components in Table~\ref{tab:composition} are large
-and opposite in sign: \CompositionPP\ and \WithinPP\
-percentage points, net \DifferencePP. Why? Ordinary foul balls are recorded as pitches, not separate analytical
-events; foul errors (FLE) are separate events \cite{Retrosheet}.
-In the empty-base non-batter category, all \EmptyNonbatterN\ events
-were foul errors, giving an empirical error risk of 100\%. With
-runners aboard the category includes ordinary baserunning events.
-This event-logging selection is a central reason for the cancellation. A broad type category
-does not define a homogeneous set of opportunities.
-The type of observed outcome can itself depend on whether
-an error occurred. Neither component is a causal contribution,
-nor should the negative within-type term be interpreted as
-protection conferred by a baserunner.
+When the denominator is restricted to batter events, the difference
+is \BatterDifference\ percentage points, of which \BatterComposition\
+is the composition term and \BatterWithin\ is the within-type term
+(Table~\ref{tab:composition}). Among contact events the corresponding
+figures are \ContactDifference, \ContactComposition\ and \ContactWithin.
+The within-type term is much larger than the composition term in both
+restricted populations. This suggests that differences in the broad
+event-type mixture account for little of the restricted contrast.
+The observed outcome can itself affect the type classification, so
+even this restricted decomposition does not identify causal effects
+or compare equally difficult fielding opportunities.
 
 \subsection{An alternative stratified comparison}
 
@@ -103,8 +131,10 @@ Mantel--Haenszel risk ratio is
  \widehat{RR}_{MH}
  =\frac{\sum f n/(n+m)}{\sum e m/(n+m)}.
 \]
-It is \MHratio\ in this study (\MHsupport\ supported strata;
-\MHmissing\ unsupported), versus the crude pooled ratio of
+It is \MHratio\ in this study (\MHsupport\ supported strata).
+The \MHmissing\ omitted strata are all unknown-contact strata with
+zero exposure in both groups, not observed types with unequal support.
+The crude pooled ratio is
 \FirstRiskRatio. The stratified ratio is a different weighted
 summary, not a fraction of the risk difference explained by
 composition. Excluding the non-batter strata gives a ratio of
@@ -150,7 +180,9 @@ value would not be clipped to create an interval.
 \centering\small
 \input{generated/book/dependence.tex}
 \caption{Approximate normal intervals for the pooled difference
-in error probabilities between lone first and empty bases.}
+in error probabilities between lone first and empty bases. Groups
+means games, schedule blocks or, in the dyadic row, distinct franchises
+rather than disjoint clusters.}
 \label{tab:dependence}
 \end{table}
 \begin{figure}[htbp]
@@ -169,8 +201,13 @@ that game-to-game autocorrelation is negligible. Omitting each franchise in turn
 gives differences ranging from \LeaveLow\ to \LeaveHigh\
 percentage points. These are influence diagnostics, not proof
 of independence or a definitive small-sample inference with
-only 30 franchises. The high-dimensional interaction test
-was not repeated under the shared-franchise covariance.
+only 30 franchises. The shared-franchise standard error is \SERatio\ times the game-based
+standard error for this contrast. Other intervals and tests in this
+chapter rely on game clustering and may also be sensitive to dependence
+between games. The factor for this scalar contrast cannot be assumed to
+apply to other estimands or to the joint Wald covariance matrix. The
+high-dimensional interaction test was not repeated under the shared-franchise
+covariance.
 The original Holm adjustment \cite{Holm1979} applies only to
 the three primary tests, not to these descriptive comparisons.
 \FloatBarrier
