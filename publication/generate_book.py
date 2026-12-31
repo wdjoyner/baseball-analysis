@@ -63,6 +63,21 @@ def build(m2,m4,out):
     near(float(d["composition"])+float(d["within_type"])+float(d["exclusive_support"]),d["difference"])
     dep=list(rows(robust/"dependence.csv"))
     occ={(int(r["outs"]),r["occupancy"]):r for r in rows(robust/"occupancy_risks.csv") if r["season"]=="pooled" and r["population"]=="contact"}
+    # Event-logging diagnostic: compare all empty-base non-batter
+    # events with the exact M1 error ledger and verify foul-error coding.
+    empty_nonbatter=0
+    cells={(r["season"],int(r["state"]),r["type"]):(int(r["plays"]),int(r["error_plays"]))
+           for r in rows(robust/"type_state.csv")}
+    mh_num=mh_den=0.
+    mh_support=0
+    for y in years:
+        for o in range(3):
+            for k in ("ground","air","contact_unknown","strikeout","other_batter"):
+                n,e=cells[y,8*o,k]; m,h=cells[y,8*o+1,k]
+                if n and m:
+                    mh_num+=h*n/(n+m)
+                    mh_den+=e*m/(n+m)
+                    mh_support+=1
     # Independent flow/arrival audit from all eligible events, not the
     # recorded M4c JSON. Verify original file hashes and every path.
     audits={}
@@ -73,9 +88,14 @@ def build(m2,m4,out):
         require(sha(path)==item["events_sha256"],f"Event hash mismatch: {y}")
         require(item["m2b_sha256"]==sha(m4/"statistics"/y/"manifest.json"),"M4b provenance mismatch")
         a=Counter(); arr=defaultdict(Counter); last=None; key=None; seen=set()
+        ledger={(r["game_id"],r["event_id"]):r["event"] for r in rows(m2/"results"/y/"error_plays.csv")}
         for r in rows(path):
             a["all"]+=1
             a["all_errors"]+=int(int(r["errors"])>0)
+            if int(r["s"])%8==0 and r["type"]=="runner_only":
+                require(int(r["errors"])>0 and ledger.get((r["game"],r["event"]),"").startswith("FLE"),
+                        "Empty-base non-batter event is not a foul error; review prose")
+                empty_nonbatter+=1
             if r["game"]=="BAL202304070" and len(trace)<9:
                 trace.append(r)
             if r["re_eligible"]!="1":
@@ -124,6 +144,12 @@ def build(m2,m4,out):
       "REExcluded":num(total["all"]-total["eligible"]),
       "REHalves":num(total["halves"]),"RERuns":num(total["runs"]),
       "REInitial":f(re[0]["re"],9),"MarkovInitial":f(re[0]["markov_re"],9),
+      "REInitialRounded":f(re[0]["re"]),
+      "EmptyNonbatterN":num(empty_nonbatter),
+      "BatterMHratio":f(mh_num/mh_den),
+      "BatterMHsupport":str(mh_support),
+      "GameSEpp":pct(next(r["se"] for r in dep if r["method"]=="game"),5),
+      "BlockSEpp":pct(next(r["se"] for r in dep if r["method"]=="schedule_block"),5),
       "REFirst":f(re[1]["re"]),"REOneOut":f(re[8]["re"]),
       "REFirstDelta":f(float(re[1]["re"])-float(re[0]["re"])),
       "REOutDelta":f(float(re[8]["re"])-float(re[0]["re"])),
@@ -132,9 +158,9 @@ def build(m2,m4,out):
       "REGap":f(max(abs(float(r["re"])-float(r["markov_re"])) for r in re.values()),5),
       "REResidual":f(max(abs(float(r["empirical_bellman_residual"])) for r in re.values()),5),
       "FlowRETotal":f(total["runs"]-total["halves"]*float(re[0]["re"]),3),
-      "ArrivalErrorMean":f(arr[1]["r"]/arr[1]["n"],5),
-      "ArrivalNonerrorMean":f(arr[0]["r"]/arr[0]["n"],5),
-      "ArrivalGap":f(arr[1]["r"]/arr[1]["n"]-arr[0]["r"]/arr[0]["n"],5),
+      "ArrivalErrorMean":f(arr[1]["r"]/arr[1]["n"],4),
+      "ArrivalNonerrorMean":f(arr[0]["r"]/arr[0]["n"],4),
+      "ArrivalGap":f(arr[1]["r"]/arr[1]["n"]-arr[0]["r"]/arr[0]["n"],4),
       "CompositionPP":pct(d["composition"]),"WithinPP":pct(d["within_type"]),
       "DifferencePP":pct(d["difference"]),"MHratio":f(rm["mh_risk_ratio"]),
       "MHsupport":str(rm["mh_supported_strata"]),"MHmissing":str(rm["mh_unsupported_strata"]),
@@ -151,6 +177,9 @@ def build(m2,m4,out):
           "["+pct(r["ci_low"],4)+", "+pct(r["ci_high"],4)+"]"] for r in dep)))
     emit("re.tex",table("lrrr",["Occupied bases","0 outs","1 out","2 outs"],
        ([BASES[b],*[f(re[8*o+b]["re"]) for o in range(3)]] for b in range(8))))
+    emit("re-reference.tex",table("llrrrr",["Runners","Outs","Visits",r"$R(s)$",r"$M(s)$",r"$M(s)-R(s)$"],
+       ([BASES[b],o,num(re[8*o+b]["plays"]),f(re[8*o+b]["re"],4),f(re[8*o+b]["markov_re"],4),
+          f(float(re[8*o+b]["markov_re"])-float(re[8*o+b]["re"]),5)] for b in range(8) for o in range(3))))
     emit("markov-gap.tex",table("lrrr",["Occupied bases","0 outs","1 out","2 outs"],
        ([BASES[b],*[f(float(re[8*o+b]["markov_re"])-float(re[8*o+b]["re"]),5) for o in range(3)]] for b in range(8))))
     emit("re-values.tex",table("lrrrr",["Label","Plays","Runs","Mean runs","Mean RE24"],
@@ -176,13 +205,24 @@ def build(m2,m4,out):
                         rf"\addlegendentry{{{label}}}"])
     emit("contact-plot.tex","\n".join(contact+[r"\end{axis}\end{tikzpicture}"])+"\n")
     dependence=[r"\begin{tikzpicture}",
-      r"\begin{axis}[width=.82\linewidth,height=5.6cm,ymin=-.5,ymax=2.5,ytick={0,1,2},yticklabels={Game,Schedule block,Shared franchise},xlabel={Risk difference (percentage points)},grid=major]"]
+      r"\begin{axis}[width=.70\linewidth,height=5.6cm,ymin=-.5,ymax=2.5,ytick={0,1,2},yticklabels={Game,Schedule block,Shared franchise},xlabel={Risk difference (percentage points)},grid=major]"]
     for i,r in enumerate(dep):
         x=100*float(r["difference"]);err=100*float(r["se"])*1.96
         dependence.append(rf"\addplot[only marks,mark=*,blue!70!black,error bars/.cd,x dir=both,x explicit] coordinates {{({x:.8f},{i}) +- ({err:.8f},0)}};")
     emit("dependence-plot.tex","\n".join(dependence+[r"\end{axis}\end{tikzpicture}"])+"\n")
     # Team comparison: actual BAL full-season and splits; rank from M2b.
     srows={(r["season"],r["club"],r["fielding_side"]):r for r in rows(m2/"database/summary.csv") if r["scope"]=="fielding_club"}
+    spread=[]
+    for y in years:
+        clubs=[r for (year,c,side),r in srows.items() if year==y and side=="all"]
+        require(len(clubs)==30,"Missing actual club rows")
+        x=[float(r["error_play_rate"]) for r in clubs]
+        z=[float(r["der"]) for r in clubs]
+        xbar=sum(x)/len(x); zbar=sum(z)/len(z)
+        corr=sum((a-xbar)*(b-zbar) for a,b in zip(x,z))/math.sqrt(
+            sum((a-xbar)**2 for a in x)*sum((b-zbar)**2 for b in z))
+        spread.append([y,pct(min(x)),pct(max(x)),f(corr)])
+    emit("club-spread.tex",table("lrrr",["Season",r"Minimum risk (\%)",r"Maximum risk (\%)","Pearson correlation"],spread))
     ranks={(r["season"],r["club"],r["metric"]):r for r in rows(m2/"database/rankings.csv")}
     emit("baltimore.tex",table("lrrrrrr",["Year","Home E","Away E","Total E",r"Risk (\%)","DER","DER rank"],
       ([y,srows[y,"BAL","home"]["errors"],srows[y,"BAL","visitor"]["errors"],srows[y,"BAL","all"]["errors"],
@@ -214,13 +254,19 @@ def build(m2,m4,out):
     body=(Path(__file__).parent/"statistics-body.tex").read_text(encoding="utf-8")
     marker=r"\section{Scoring on error plays}"
     require(body.count(marker)==1,"M3 section marker changed")
-    body=body.replace(r"\chapter{The mathematics of fielding errors}",r"\chapter{The Mathematical Statistics of Fielding Errors}")
+    body=body.replace(r"\chapter{The mathematics of fielding errors}",r"\chapter{The mathematical statistics of fielding errors}")
+    start=body.index("The defensive efficiency ratio (DER) used here is")
+    stop=body.index(r"\section{The base-out state space}",start)
+    body=body[:start]+r"The operational DER is defined in Section~\ref{sec:der}."+"\n\n"+body[stop:]
+    body=body.replace("in these seasons.", "in these seasons, calculated before rounding (the rounded table can differ slightly).")
     body=body.replace(marker,r"\input{chapters/robustness.tex}"+"\n"+marker)
     emit("statistics.tex",body)
     info={"m2_database_sha256":sha(m2/"database/manifest.json"),
           "m2_comparisons_sha256":sha(m2/"comparisons/manifest.json"),
           "m4_robustness_sha256":sha(robust/"manifest.json"),
           "audit":dict(total),"arrival":{str(k):dict(v) for k,v in arr.items()},
+          "logging_diagnostic":{"empty_nonbatter_foul_errors":empty_nonbatter,"batter_mh_ratio":mh_num/mh_den,"supported_strata":mh_support},
+          "club_spread_display":spread,
           "output_sha256":{p.name:sha(p) for p in sorted(book.glob("*.tex"))}}
     (book/"manifest.json").write_text(json.dumps(info,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(info,indent=2))
