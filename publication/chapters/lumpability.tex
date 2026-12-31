@@ -90,9 +90,10 @@ associated with each block.
 \paragraph{Rewards as well as transitions.}
 Lumpability of states by itself does not ensure that run
 expectancy is preserved. Suppose a detailed absorbing model
-has expected immediate reward \(b_x\) at state \(x\), finite
-expected total reward, and the terminal state is a separate
-block. If \(b_x=\bar b_a\) for every \(x\in D_a\) as well as
+has a Markov reward kernel (the conditional law of the next
+state and immediate reward depends only on the current state),
+expected immediate reward \(b_x\) at state \(x\), finite expected
+total reward, and the terminal state is a separate block. If \(b_x=\bar b_a\) for every \(x\in D_a\) as well as
 strong lumpability, then the expected total reward depends
 only on the reduced initial state: the reduced chain has
 the same expected reward at each step, and summing to
