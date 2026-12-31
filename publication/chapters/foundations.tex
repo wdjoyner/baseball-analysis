@@ -9,7 +9,7 @@ one out. How can we describe that difference mathematically?
 
 A fielding error is an official scoring decision. It is not the
 same as a missed defensive opportunity, and it does not necessarily
-cause a run. The first edition \cite{Joyner2024} catalogued errors in
+cause a run. The first edition \cite{Joyner2024} cataloged errors in
 one season and examined the game states surrounding them. Here we
 extend the inquiry to four seasons, separating frequency, conditional
 probability, immediate scoring and expected future scoring.
@@ -62,7 +62,9 @@ groundouts, flyouts and strikeouts. His expanded definition of
 reaching on error and his denominators differ from ours. Our
 results are a modern extension using explicitly charged errors,
 not a claim of priority for the state-dependence observation.
-The present study also draws on established Markov models of
+Lindsey's early work on the distribution of runs in the 24
+situations \cite{Lindsey1963} supplies a direct historical antecedent
+for the expectancy analysis. The present study also draws on established Markov models of
 baseball \cite{BukietHaroldPalacios1997} and the run-expectancy
 framework \cite{FanGraphsRE24}. Chapters~\ref{ch:error-statistics}
 and~\ref{ch:markov} explain our particular estimands and limitations.
@@ -160,8 +162,15 @@ information that the projected state does not.
 \section{Outs, runs and inning boundaries}
 Before a third-out reset, a simple accounting relation can be
 useful. In a conventional transition with no discarded or newly
-placed runners, the starting runners plus a batter completing a plate appearance (if any) equal the ending
-runners plus the outs recorded on the play and the runs scored. This requires the stated accounting assumptions;
+placed runners, let $B$ be 1 if the batter completes a plate
+appearance and 0 otherwise. Then
+\begin{equation}\label{eq:runner-accounting}
+ \sum_{j=1}^3 b_j+B=\sum_{j=1}^3 b'_j+\Delta o+r.
+\end{equation}
+Here $b'_j$ describes the bases after the play, $\Delta o$ is the
+number of outs recorded on it, and $r$ is the number of runs scored.
+For example, a two-run double with runners on second and third gives
+$2+1=1+0+2$. This requires the stated accounting assumptions;
 it is not a universal equation for raw records. A non-batter
 event can remove a runner without introducing a batter. At the
 third out remaining runners are abandoned and the next half-inning
@@ -181,8 +190,23 @@ ordinary effort \cite{MLBError,MLBOrdinaryEffort}. Errors are not
 all failed attempts to make an out. Conversely, a player with
 excellent range may attempt difficult plays that other players
 never reach. Recorded errors alone therefore cannot identify
-defensive talent. A single event can charge two errors, for
-example when a fielding misplay is followed by a throwing misplay.
+defensive talent. A single event can charge two errors, for example when a fielding
+misplay is followed by a throwing misplay. The definition also includes
+catcher's-interference events carrying a charged error. There are
+\InterferenceN\ such events (\InterferenceShare\ of all error plays).
+Excluding these events from both numerator and denominator leaves the
+empty-versus-lone-first risk ratio at \NoInterferenceRatio\ and the
+difference at \NoInterferenceDifference\ percentage points.
+Thus this scoring convention is not the main source of the association.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/error-charges.tex}
+\caption{Number of charged errors on error-containing events.}
+\label{tab:error-charges}
+\end{table}
+Table~\ref{tab:error-charges} distinguishes individual charges from
+error-containing events.
 
 Kalist and Spurr \cite{KalistSpurr2006} report associations of
 errors with playing conditions and evidence of historical
