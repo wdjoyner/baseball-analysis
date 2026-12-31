@@ -57,7 +57,7 @@ def f(x, digits=3):
 
 
 def pct(x, digits=3):
-    return "--" if x == "" else f"{100*float(x):.{digits}f}"
+    return r"\textemdash{}" if x == "" else f"{100*float(x):.{digits}f}"
 
 
 def pv(x):
@@ -162,6 +162,13 @@ def generate(database,comparisons,output):
             "StudyGames":num(cm["games"]), "StudyPlays":num(cm["plays"]),
             "StudyErrorPlays":num(sum(int(r["error_plays"]) for r in league)),
             "StudyErrors":num(sum(int(r["errors"]) for r in league)),
+            "ReferenceYear":years[0],
+            "SeasonDF":str(len(years)-1),
+            "InteractionDF":str(23*(len(years)-1)),
+            "MaxStandardizationGap":pct(max(abs(float(standard[y]["crude"])-float(standard[y]["standardized"])) for y in years)),
+            "CrudeErrorScore":pct(sum(int(r["scoring_error_plays"]) for r in league)/sum(int(r["error_plays"]) for r in league))+r"\%",
+            "EmptyExposureShare":pct(sum(int(bs["pooled",o,0]["plays"]) for o in range(3))/cm["plays"],1)+r"\%",
+            "MinStateErrors":num(min(int(bs[y,o,b]["error_plays"]) for y in years for o in range(3) for b in range(8))),
             "ExposureRatio":f(exp["pooled"]["exposure_ratio"]),
             "ExposureInterval":"["+f(exp["pooled"]["exposure_low"])+", "+f(exp["pooled"]["exposure_high"])+"]",
             "EmptyRisk":pct(exp["pooled"]["empty_rate"])+r"\%",
@@ -218,11 +225,11 @@ def generate(database,comparisons,output):
              r"\addplot[blue!70!black,thick,mark=*,error bars/.cd,y dir=both,y explicit] coordinates {"+coordinates(a,"standardized","standardized_low","standardized_high")+"};\n"+
              r"\addlegendentry{Standardized}"+"\n"+end)
         heat=[r"\begin{tikzpicture}[x=1.45cm,y=.72cm,font=\small]",
-              r"\node[anchor=east,font=\bfseries\small] at (-.8,.65) {Runners};"]
+              r"\node[anchor=east,font=\bfseries\small] at (-.8,.95) {Runners};"]
         maximum=max(float(bs["pooled",o,b]["rate"]) for o in range(3) for b in range(8))
         for o in range(3):
             heading=f"{o} out" if o==1 else f"{o} outs"
-            heat.append(rf"\node[font=\bfseries\small] at ({o},.65) {{{heading}}};")
+            heat.append(rf"\node[font=\bfseries\small] at ({o},.95) {{{heading}}};")
         for b,label in enumerate(BASES):
             heat.append(rf"\node[anchor=east] at (-.8,{-b}) {{{label}}};")
             for o in range(3):
@@ -259,12 +266,12 @@ def generate(database,comparisons,output):
                           ("P","C","1B","2B","3B","SS","LF","CF","RF","unknown"))),
                     r"\end{minipage}\par\bigskip",
                     r"\textbf{Pre-play state counts and error-play rates}\par\smallskip",
-                    table("llrrrrrr",["Runners","Outs","Home N","Home E",r"Home \%","Vis. N","Vis. E",r"Vis. \%"],
+                    table("llrrrrrr",["Runners","Outs","Home N","Home EP",r"Home \%","Vis. N","Vis. EP",r"Vis. \%"],
                          ([BASES[b],o,*[v for s in SIDES for v in (st[y,"home_club",c,s,o,b]["plays"],
                                 st[y,"home_club",c,s,o,b]["error_plays"],
                                 pct(st[y,"home_club",c,s,o,b]["error_probability_given_state"],2))]]
                           for b in range(8) for o in range(3))),
-                    r"\par\smallskip\footnotesize N = plays; E = error plays in this table; -- = no exposure.",
+                    r"\par\smallskip\footnotesize N = plays; EP = error plays; \textemdash{} = no exposure.",
                     r"\end{center}\clearpage"]
                 emit(f"teams/{y}-{c}.tex","\n".join(parts)+"\n")
                 all_teams.append(rf"\input{{generated/teams/{y}-{c}.tex}}")
