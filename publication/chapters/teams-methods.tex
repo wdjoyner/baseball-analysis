@@ -1,0 +1,210 @@
+\chapter{Comparative analysis of MLB teams}
+\label{ch:teams}
+
+\section{How to read the team statistics}
+
+The original book devoted a chapter to every club's designated
+home games. Those tables remain valuable, but the two populations
+described in Chapter~\ref{ch:defense} must not be conflated.
+The new supplement presents the actual defending clubs first,
+followed by the individual designated-home-game tables.
+A reader can use the former to compare teams and the latter
+to compare the two sides of games at a named home designation.
+
+For each season we rank clubs by three measures:
+individual charged errors (fewer is better), error-event
+probability (lower is better), and the operational DER
+(higher is better). Ties share a rank; the following rank
+is one plus the number of clubs strictly better. These are
+descriptive rankings, not adjusted measures of defensive talent.
+
+\begin{table}[htbp]
+\centering
+\input{generated/book/rank-leaders.tex}
+\caption{Leading actual fielding clubs by each measure. Retrosheet
+season codes are retained; tied leaders are all shown.}
+\label{tab:leaders}
+\end{table}
+
+Table~\ref{tab:leaders} illustrates that different measures can
+favor different teams. An error total is affected by the number
+of defensive plays, while DER uses a different denominator
+and outcome. The rankings should be interpreted with those
+definitions in view. The machine-readable rankings also provide
+signed standardized scores relative to the unweighted mean and
+population standard deviation across the 30 clubs.
+
+\section{A Baltimore example}
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/baltimore.tex}
+\caption{Baltimore's actual defense by season. Home and away errors
+are individual charges to Baltimore. Risk uses error plays divided
+by all defensive events. DER rank is among the 30 actual clubs.}
+\label{tab:baltimore}
+\end{table}
+
+Table~\ref{tab:baltimore} is a four-season summary of the Orioles'
+own defense, regardless of where the games are played. It is not
+the same as the Baltimore designated-home-game population.
+In particular, the visitor errors in the latter population
+are charged to Baltimore's opponents.
+
+For a club-season, the companion supplement reports game and event
+exposure, errors, error plays, actual runs on error plays and
+scoring error plays, along with position credits and all 24
+base-out configurations. The position entries count charges:
+a play with two fielding errors contributes two position credits
+but only one error event to the state table.
+
+\section{A guide to the companion supplement}
+
+The supplement has two parts. The first contains annual league-wide
+actual-club tables for the four seasons. The second contains one
+page per designated home club and season, giving 120 pages of
+individual club-season detail. Each state table has both numerators
+and denominators, so a zero-risk observation can be distinguished
+from a state with no exposure. A dash denotes a rate that cannot
+be computed from a zero denominator.
+
+Season team codes are taken from Retrosheet, including the
+OAK-to-ATH change in 2025; the robustness analysis treats them as
+one franchise when appropriate. The 2023 volume is preserved,
+but differences from its published values should be interpreted
+in light of Appendix~\ref{app:reconciliation}.
+
+The individual play-by-play records are supplied as searchable
+CSV data, not thousands of generated natural-language paragraphs.
+For a particular event, the game and event IDs give a reproducible
+way to find the play. This preserves the reference purpose of the
+first edition without making the main mathematical argument
+difficult to locate.
+
+\chapter{Computational methods and reproducibility}
+\label{ch:methods}
+
+\section{The data pipeline}
+
+The computational study uses regular-season Retrosheet event
+files and game logs \cite{Retrosheet}, the Chadwick event and
+game tools \cite{Chadwick}, and standard-library Python.
+The independent Python state engine is a conversion of the
+earlier SageMath implementation. SageMath is no longer required
+for this workflow, but Chadwick remains an external dependency.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,box/.style={draw,rounded corners,align=center,minimum height=9mm,fill=blue!4}]
+\node[box] (data) at (0,0) {Retrosheet events};
+\node[box] (logs) at (5.3,0) {Retrosheet game logs};
+\node[box] (py) at (-2,-1.8) {Python state\\engine};
+\node[box] (cw) at (2,-1.8) {Chadwick\\event parser};
+\node[box] (check) at (0,-3.5) {Play-level parity};
+\node[box] (export) at (5.3,-3.5) {Export and\\game-log checks};
+\node[box] (stats) at (2.65,-5.2) {Season, cluster and\\transition statistics};
+\node[box] (book) at (2.65,-6.9) {Generated tables, figures\\and manuscript};
+\draw[->] (data)--(py);
+\draw[->] (data)--(cw);
+\draw[->] (py)--(check);
+\draw[->] (cw)--(check);
+\draw[->] (cw)--(export);
+\draw[->] (logs)--(export);
+\draw[->] (check)--(stats);
+\draw[->] (export)--(stats);
+\draw[->] (stats)--(book);
+\end{tikzpicture}
+\caption{The validation and publication pipeline. The game logs and
+event files share Retrosheet as their underlying source; the
+parser comparison is not independent official scoring.}
+\label{fig:pipeline}
+\end{figure}
+
+The M1 gate compares every play's pre-state, post-state, run
+increment, half-inning reset and final score against Chadwick.
+The exporter checks game-level scoring and error totals against
+the game logs. The M2 season aggregation independently verifies
+the error events and state/position totals, and checks batting
+components used for DER against game logs. M2c aggregates by
+game and state for the covariance computations. M4b re-extracts
+event types and successor states, checks suffix runs and solves
+the fitted Markov system. Figure~\ref{fig:pipeline} separates
+these roles.
+
+Across the four seasons the state-parity gate found no
+game-state discrepancies. This does not prove all Retrosheet
+records are historically correct or that the parser could not
+share a misinterpretation with another tool.
+
+\section{Reconstructing the outputs}
+
+The repository is
+\url{https://github.com/wdjoyner/baseball-analysis}.
+The following commands illustrate the local sequence for a
+single season after downloading and unpacking its regular-season
+event and game-log ZIP archives and installing Chadwick.
+Paths and filename case must match the local files.
+
+\begin{quote}\small
+\begin{verbatim}
+python3 tests/check_against_chadwick.py 2026 data/2026/events
+python3 export_errors.py 2026 data/2026/events results/2026 \
+    --gamelog data/2026/gamelogs/GL2026.TXT
+python3 season_stats.py season 2026 data/2026/events \
+    data/2026/gamelogs/GL2026.TXT results/2026 statistics/2026
+python3 comparative_stats.py extract 2026 data/2026/events \
+    data/2026/gamelogs/GL2026.TXT results/2026 \
+    statistics/2026 clusters/2026
+python3 robustness_stats.py extract 2026 data/2026/events \
+    data/2026/gamelogs/GL2026.TXT results/2026 \
+    statistics/2026 robustness-input/2026
+\end{verbatim}
+\end{quote}
+
+Repeat for the other seasons, then combine the season tables,
+analyze the game clusters and calculate the robustness results
+using the documented commands in the repository's M2B, M2C
+and M4B reports. Use fresh output directories. The GitHub
+Actions workflows automate those steps and retain output
+manifests and source hashes.
+
+\section{Building the publication}
+
+After retrieving successful M2c and M4b artifacts, unpack
+them into separate directories (here named \texttt{m2c} and
+\texttt{m4b}). From the repository root:
+\begin{quote}\small
+\begin{verbatim}
+python3 publication/generate_book.py m2c m4b publication/generated
+cd publication
+pdflatex -interaction=nonstopmode -halt-on-error book.tex
+pdflatex -interaction=nonstopmode -halt-on-error book.tex
+pdflatex -interaction=nonstopmode -halt-on-error team-tables.tex
+pdflatex -interaction=nonstopmode -halt-on-error team-tables.tex
+\end{verbatim}
+\end{quote}
+The book generator verifies the two input databases match,
+checks manifests and data hashes, and independently checks
+the completed-half-inning counts and arrival examples.
+It calls the existing M3 generator for the original statistical
+tables. New tables and prose macros are generated from full
+precision numbers before rounding for display. TikZ and
+PGFPlots produce vector figures. The original historical
+PDF is never overwritten.
+
+Workflow artifacts can expire; the code and input provenance
+allow the data to be rebuilt. The present edition explicitly
+selects 2023--2026; the underlying season tools accept other
+modern seasons. Updating the edition also requires reviewing
+the prose, conclusions and validation scope for the new years.
+
+\section{What validation cannot establish}
+
+The observed counts are not estimates of unknown totals for
+these completed seasons. The confidence intervals and tests
+instead use a hypothetical sampling model, with limitations
+discussed in Chapter~\ref{ch:error-statistics}. The Markov fit
+is in-sample and the run-expectancy population excludes incomplete
+and extra-inning halves. Independent refereeing of the
+complete book, including mathematical proofs and attribution,
+is the next publication milestone.
