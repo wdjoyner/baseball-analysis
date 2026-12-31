@@ -286,8 +286,10 @@ def build(m2,m4,out):
  \frac{\sum_{o=0}^2 N_{(o,0,0,0)}}{\sum_{o=0}^2 N_{(o,1,0,0)}}>2.
 \end{equation}
 This is a frequency statement, not a statement about conditional risk.""")
-    body=body.replace(r"\texttt{publication/generate.py} reconstruct all numerical tables and",r"\texttt{robustness\_stats.py} and the publication generators reconstruct the numerical tables and")
-    body=body.replace(r"\texttt{comparative\_stats.py}, and",r"\texttt{comparative\_stats.py},")
+    body=body.replace(r"\texttt{publication/generate.py} reconstruct all numerical tables and",r"\path{robustness_stats.py} and the publication generators reconstruct the numerical tables and")
+    body=body.replace(r"\texttt{comparative\_stats.py}, and",r"\path{comparative_stats.py},")
+    body=body.replace(r"\texttt{export\_errors.py},",r"\path{export_errors.py},")
+    body=body.replace(r"\texttt{season\_stats.py},",r"\path{season_stats.py},")
     notice=body.find(r"\medskip"+"\n"+r"\noindent The information used here")
     if notice>=0:
         body=body[:notice]
