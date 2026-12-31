@@ -15,7 +15,7 @@ class PublicationTests(unittest.TestCase):
 
     def test_percent_and_missing(self):
         self.assertEqual(pct(.0123456),"1.235")
-        self.assertEqual(pct(""),"--")
+        self.assertEqual(pct(""),r"\textemdash{}")
 
     def test_table_shape(self):
         s=table("lr",["Label","Value"],[["Empty","0.900"]])
