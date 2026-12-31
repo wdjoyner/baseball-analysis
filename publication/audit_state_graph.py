@@ -66,6 +66,7 @@ def audit(path):
     return dict(relaxed=summary(allowed), batter=summary(batter_edges),
                 observed=summary(all_edges),
                 batter_outside=sorted(batter_edges-allowed),
+                observed_outside=sorted(all_edges-allowed),
                 counts=dict(counts))
 
 
