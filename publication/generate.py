@@ -225,6 +225,7 @@ def generate(database,comparisons,output):
         emit("state-heatmap.tex","\n".join(heat+[r"\end{tikzpicture}"])+"\n")
         (dest/"teams").mkdir()
         index=[]
+        all_teams=[]
         for y in years:
             clubs=sorted(k[2] for k in sm if k[:2]==(y,"fielding_club") and k[3]=="all")
             if len(clubs)!=30 or any(not re.fullmatch(r"[A-Z]{3}",c) for c in clubs):
@@ -254,7 +255,9 @@ def generate(database,comparisons,output):
                           for b in range(8) for o in range(3))),
                     r"\end{center}\clearpage"]
                 emit(f"teams/{y}-{c}.tex","\n".join(parts)+"\n")
+                all_teams.append(rf"\input{{generated/teams/{y}-{c}.tex}}")
         emit("team-index.tex","\n".join(index))
+        emit("all-team-tables.tex","\n".join(all_teams)+"\n")
         emit("team-sample.tex",r"\input{generated/teams/"+years[-1]+"-BAL.tex}"+"\n")
         info=dict(years=years,database_manifest_sha256=sha(database/"manifest.json"),
                   comparative_manifest_sha256=sha(comparisons/"manifest.json"),
