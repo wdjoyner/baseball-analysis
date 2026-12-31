@@ -197,7 +197,7 @@ pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 The book generator verifies the two input season databases match,
 checks manifests and data hashes, and independently checks
 the completed-half-inning counts and arrival examples.
-It calls the existing M3 generator for the original statistical
+It calls the original chapter generator for the original statistical
 tables. New tables and prose macros are generated from full
 precision numbers before rounding for display. TikZ and
 PGFPlots produce vector figures. The original historical
@@ -216,6 +216,5 @@ these completed seasons. The confidence intervals and tests
 instead use a hypothetical sampling model, with limitations
 discussed in Chapter~\ref{ch:error-statistics}. The Markov fit
 is in-sample and the run-expectancy population excludes incomplete
-and extra-inning halves. Independent refereeing of the
-complete book, including mathematical proofs and attribution,
-is the next publication milestone.
+and extra-inning halves. Independent referee feedback has informed the exposition and
+checks; the limitations of the data and inference remain.
