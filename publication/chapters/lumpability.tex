@@ -39,7 +39,8 @@ destinations at the block level.}
 \end{figure}
 
 \begin{definition}[Strong lumpability]
-A finite homogeneous Markov chain is strongly lumpable with
+A homogeneous Markov chain on a finite or countable state
+space is strongly lumpable with
 respect to a partition if for every initial distribution on
 \(D\), the projected process is a homogeneous Markov chain
 on \(T\) with the same transition matrix \(Q\).
@@ -50,7 +51,8 @@ The classical criterion is due to Kemeny and Snell
 
 \begin{proposition}[Strong lumpability criterion]
 \label{prop:lumpability}
-Let \(P\) be the transition matrix on \(D\). The chain is
+Let \(P\) be the transition kernel on a finite or countable
+\(D\), with a finite reduced space \(T\). The chain is
 strongly lumpable with respect to \(\pi\) if and only if
 \begin{equation}\label{eq:lumpability}
  \sum_{z\in D_b}P_{xz}=\sum_{z\in D_b}P_{x'z}
@@ -62,8 +64,10 @@ In that case \(Q_{ab}\) is the common block sum.
 Suppose the block sums are equal. Conditional on any
 positive-probability reduced history ending in \(a\), let
 \(\mu(x)\) be the conditional distribution of \(X_n\).
-It is supported on \(D_a\). By the Markov property of \(X_n\),
-the probability of the next block being \(b\) is
+It is supported on \(D_a\). The reduced history is determined
+by the detailed history. Conditional on it and on \(X_n=x\),
+the Markov property gives the next-state law \(P_{x\cdot}\).
+Thus the probability of the next block being \(b\) is
 \[
  \sum_{x\in D_a}\mu(x)\sum_{z\in D_b}P_{xz}
  =Q_{ab}\sum_{x\in D_a}\mu(x)=Q_{ab}.
@@ -76,6 +80,34 @@ in both cases. These probabilities are the two sums in
 \eqref{eq:lumpability}.
 \end{proof}
 
+For a contrasting, strongly lumpable example, take
+\[
+ P=\begin{pmatrix}0&1/2&1/2\\1/2&1/4&1/4\\1/2&0&1/2\end{pmatrix},
+ \qquad u=\{A\},\quad v=\{B,C\}.
+\]
+Both \(B\) and \(C\) assign probability \(1/2\) to each block,
+although their transitions within \(v\) differ. The reduced
+transition matrix is
+\[
+ Q=\begin{pmatrix}0&1\\1/2&1/2\end{pmatrix}.
+\]
+
+\paragraph{Scope.}
+The proof also works for countable detailed spaces, since
+the block sums are sums of nonnegative probabilities.
+The process and its projection must share the same time
+index. Forgetting the ball-strike count at analytical-event
+boundaries is not the same operation as sampling a pitch-level
+process at those boundaries. If we start with a pitch-level
+model, the sampled process must itself have a homogeneous
+Markov kernel before the criterion applies. Moreover, the
+two-team game model resets at the third out, while the
+run-expectancy model stops there. The relevant projection
+for Chapter~\ref{ch:markov} is of a half-inning process
+stopped at its third out, with a separate absorbing state.
+None of these observations proves that the real event process
+has the required detailed kernel.
+
 Weak lumpability concerns a projected chain that is Markov
 for particular initial laws rather than necessarily all of them.
 Failure of the strong condition alone does not rule out every
@@ -83,7 +115,8 @@ such initial law.
 
 A useful matrix formulation uses the incidence matrix
 \(C_{xa}=\mathbf 1_{\{\pi(x)=a\}}\). Strong lumpability is
-equivalent to \(PC=CQ\), since the entries of \(PC\) are
+equivalent to \(PC=CQ\) for some row-stochastic matrix \(Q\)
+on \(T\), since the entries of \(PC\) are
 the block sums and those of \(CQ\) give the common rows
 associated with each block.
 
@@ -98,8 +131,7 @@ strong lumpability, then the expected total reward depends
 only on the reduced initial state: the reduced chain has
 the same expected reward at each step, and summing to
 absorption gives the same total expectation. This argument
-applies to nonnegative rewards (or absolutely integrable
-total rewards). Equality of mean rewards alone need not
+applies to nonnegative rewards (or integrable sums of absolute rewards). Equality of mean rewards alone need not
 preserve the distribution of total runs. To preserve that
 distribution, a sufficient stronger condition is equality
 of the joint laws of the next block and immediate reward
