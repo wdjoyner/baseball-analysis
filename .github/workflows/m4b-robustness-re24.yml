@@ -1,0 +1,83 @@
+name: M4b robustness and RE24
+on:
+  push:
+    branches: [m4b-robustness-re24]
+  pull_request:
+    paths:
+      - season_stats.py
+      - comparative_stats.py
+      - robustness_stats.py
+      - tests/test_m4b_robustness.py
+      - export_errors.py
+      - .github/workflows/m4b-robustness-re24.yml
+  workflow_dispatch:
+    inputs:
+      years:
+        description: Space-separated regular-season years
+        default: '2023 2024 2025 2026'
+        type: string
+
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run regression tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Build Chadwick
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake libtool
+          git clone --depth 1 https://github.com/chadwickbureau/chadwick.git "$RUNNER_TEMP/chadwick"
+          cd "$RUNNER_TEMP/chadwick"
+          git rev-parse HEAD | tee "$RUNNER_TEMP/chadwick-sha.txt"
+          autoreconf -i
+          ./configure --prefix="$RUNNER_TEMP/cw"
+          make -j2
+          make install
+          echo "$RUNNER_TEMP/cw/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/cw/lib" >> "$GITHUB_ENV"
+      - name: Validate and summarize every season
+        shell: bash
+        env:
+          YEARS: ${{ inputs.years || '2023 2024 2025 2026' }}
+        run: |
+          mkdir -p validation
+          cp "$RUNNER_TEMP/chadwick-sha.txt" validation/
+          for year in $YEARS; do
+            [[ "$year" =~ ^[0-9]{4}$ ]]
+            mkdir -p "data/$year/events" "data/$year/gamelogs" "validation/$year"
+            curl --fail --location --retry 3 "https://www.retrosheet.org/events/${year}eve.zip" -o "data/$year/events.zip"
+            curl --fail --location --retry 3 "https://www.retrosheet.org/gamelogs/gl${year}.zip" -o "data/$year/gamelogs.zip"
+            unzip -q "data/$year/events.zip" -d "data/$year/events"
+            unzip -q "data/$year/gamelogs.zip" -d "data/$year/gamelogs"
+            sha256sum "data/$year/events.zip" "data/$year/gamelogs.zip" > "validation/$year/archive-sha256.txt"
+            log=$(find "data/$year/gamelogs" -iname "GL${year}.TXT" -print -quit)
+            test -n "$log"
+            python tests/check_against_chadwick.py "$year" "data/$year/events" | tee "validation/$year/state-check.txt"
+            python export_errors.py "$year" "data/$year/events" "results/$year" --gamelog "$log" | tee "validation/$year/export-check.txt"
+            python season_stats.py season "$year" "data/$year/events" "$log" "results/$year" "statistics/$year" | tee "validation/$year/statistics-check.txt"
+            python robustness_stats.py extract "$year" "data/$year/events" "$log" "results/$year" "statistics/$year" "robustness-input/$year"
+          done
+          python season_stats.py combine database statistics/*
+          python robustness_stats.py analyze robustness robustness-input/* | tee validation/robustness-results.txt
+      - name: Preserve verified database
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4b-robustness-re24
+          path: |
+            validation/
+            results/
+            statistics/
+            database/
+            robustness-input/
+            robustness/
+          if-no-files-found: error
