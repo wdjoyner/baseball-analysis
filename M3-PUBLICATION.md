@@ -74,3 +74,16 @@ compile twice without undefined references or overfull boxes, and the
 publication inputs must pass the hash and count checks. Inspect the
 rendered chapter and sample team pages before integrating into the
 full book. A LaTeX compilation is not a statistical peer review.
+
+## Build results
+
+The first successful [publication build](https://github.com/wdjoyner/baseball-analysis/actions/runs/52978495993)
+passed 44 tests and compiled both PDFs twice. The editor preview was
+then improved to place each club-season's three tables and conditional
+rates on one page. The revised generator was run against the original
+validated M2c archive and both revised PDFs were compiled twice locally
+without overfull boxes or undefined references. The revised draft is
+13 pages, including the chapter, four yearly club summaries and the
+Baltimore 2026 example; the complete team supplement is 126 pages.
+All 133 generated LaTeX fragments are traceable to the validated inputs.
+The revised rendered example and initial chapter pages were inspected.
