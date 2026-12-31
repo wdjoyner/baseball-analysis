@@ -1,0 +1,25 @@
+name: M2a source audit
+on:
+  push:
+    branches: [m2a-reproduction]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract original paper text
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          mkdir -p audit
+          pdfinfo MLB-team-error-analysis-2023_2024-11-21.pdf
+          pdftotext -layout MLB-team-error-analysis-2023_2024-11-21.pdf audit/original.txt
+          sha256sum MLB-team-error-analysis-2023_2024-11-21.pdf
+          cat audit/original.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-paper-text
+          path: audit/
