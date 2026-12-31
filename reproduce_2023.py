@@ -190,6 +190,12 @@ def reconstruct(directory):
             if int(r[m]) != c[m]:
                 raise ValueError(f"Aggregate detail mismatch: {key} {m}")
         c["plays"] = int(r["plays"])
+    if len(teams) != 60 or len(states) != 1440 or len(positions) != 600:
+        raise ValueError("Incomplete export tables")
+    for key, c in team.items():
+        for m in MEASURES:
+            if sum(state[key+s][m] for s in STATES) != c[m]:
+                raise ValueError(f"State totals disagree with team totals: {key} {m}")
     for r in positions:
         key = (r["home_team"], r["fielding_side"], r["position"])
         if int(r["errors"]) != pos[key]["errors"]:
@@ -242,6 +248,15 @@ def audit(pdf, directory, output):
                 c["runs_on_error_plays"]/c["error_plays"] if c["error_plays"] else "",
                 c["scoring_error_plays"]/c["error_plays"] if c["error_plays"] else ""]
                for k,c in sorted(team.items())))
+    write_csv(output / "state_rates.csv",
+              ["home_team","fielding_side",*STATE_FIELDS,"plays","error_plays",
+               "errors","runs_on_error_plays","share_of_all_plays",
+               "share_of_error_plays","probability_of_error_given_state"],
+              ([*k, c["plays"],c["error_plays"],c["errors"],c["runs_on_error_plays"],
+                c["plays"]/team[k[:2]]["plays"] if team[k[:2]]["plays"] else "",
+                c["error_plays"]/team[k[:2]]["error_plays"] if team[k[:2]]["error_plays"] else "",
+                c["error_plays"]/c["plays"] if c["plays"] else ""]
+               for k,c in sorted(state.items())))
     write_csv(output / "club_errors_all_games.csv", ["fielding_team","errors"],
               sorted(clubs.items()))
     summary = Counter((r[3],r[-1]) for r in results)
