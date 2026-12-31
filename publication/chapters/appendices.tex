@@ -39,9 +39,15 @@ difference is one percentage point and the risk ratio is two.
 Neither calculation identifies why the risks differ.
 
 \section*{Glossary}
-\paragraph{Infinity play.} A recorded play that leaves the chosen game-state encoding unchanged; its graph edge is a self-loop. See Chapter~\ref{ch:states}.
+\paragraph{Infinity play.} A recorded play that leaves the chosen game-state encoding unchanged.
+Its graph edge is a self-loop. A foul error may be an infinity play
+for the eight-coordinate state while changing the count in the
+extended state.
 
-\paragraph{Strong lumpability.} The condition under which projecting a finite homogeneous Markov chain gives the same homogeneous reduced transition matrix for every initial distribution. See Proposition~\ref{prop:lumpability}.
+\paragraph{Strong lumpability.} The condition under which projecting a homogeneous Markov chain
+gives the same homogeneous reduced transition matrix for every
+initial distribution. It holds when all detailed states in a block
+assign equal total probability to each destination block.
 
 \paragraph{Exposure.} The number of analytical events in a specified
 population or state. It is the denominator of an empirical risk and
@@ -84,8 +90,9 @@ and restores the notation used in the first edition. It is
 not a replacement for the complete specification
 \cite{Retrosheet}. The examples below are from the historical
 book \cite{Joyner2024}, except where marked as schematic;
-only the state trace later in this appendix is independently
-validated against the current extraction.
+Claude's referee check located each quoted historical record verbatim
+in the current 2023 event files. The state trace later in this
+appendix is separately validated against the transition extraction.
 
 \subsection{Game identifiers and lineups}
 
@@ -135,7 +142,8 @@ The record
 \begin{quote}\small
 \verb|play,2,1,haysa001,00,X,FC4/G34.3-H;1-2(E4);B-1|
 \end{quote}
-from the first edition describes an Austin Hays play.
+from the first edition describes an Austin Hays play in the
+2023 Baltimore home opener.
 The six fields after \texttt{play} give the inning,
 batting side, batter identifier, count, pitch sequence
 and event. The count \texttt{00} is zero balls and
@@ -231,8 +239,8 @@ illustrates why the event population is not simply
 the set of plate appearances.
 
 A no-play record (NP) marks a lineup change without
-counting as an analytical event. The original example
-of the ninth-inning substitution reads:
+counting as an analytical event. \FloatBarrier
+The original example of the ninth-inning substitution reads:
 \begin{quote}\small
 \verb|play,9,0,volpa001,00,.,NP|\\
 \verb|sub,bautf001,"Felix Bautista",1,0,1|\\
