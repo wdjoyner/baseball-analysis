@@ -15,10 +15,10 @@ import subprocess
 from export_errors import POSITIONS, STATES, write_csv
 from reproduce_2023 import extract_published, reconstruct, compare, rows, base_group
 
-GAME = re.compile(r"(?m)^[ \t]*game[ \t]+([A-Z]{3}) vs ([A-Z]{3}) on (\d{8})[ \t]*$")
+GAME = re.compile(r"(?m)^[ \t]*game[ \t]+([A-Z]{3}) vs ([A-Z]{3}) on (\d{8})(?:[ \t]+\(([12])/2\))?[ \t]*$")
 PLAY = re.compile(r"(?m)^[ \t]*(?:\d+\.[ \t]*)?error[ \t]+play,(\d+),([01]),([^,\n]+),([^,\n]*),([^,\n]*),(\S+)")
 STATE = r"\(\s*(\d+(?:\s*,\s*\d+){7})\s*\)"
-FIELDER = re.compile(r"(?m)^[ \t]*fielder[ \t]+([1-9])[ \t]+\([^\n]*?\b(home|visiting) team\)")
+FIELDER = re.compile(r"(?m)^[ \t]*fielder[ \t]+([1-9](?:[ \t]*,[ \t]*[1-9])*[ \t]*,?)[ \t]+\([^\n]*?\b(home|visiting) team\)")
 SIDE = {"0": "home", "1": "visitor"}
 
 
@@ -47,7 +47,7 @@ def ledger(text):
         games = list(GAME.finditer(section))
         for i, g in enumerate(games):
             b = section[g.end():games[i+1].start() if i+1 < len(games) else len(section)]
-            away, home, date = g.groups()
+            away, home, date, game_number = g.groups()
             p = PLAY.search(b)
             before = re.search(r"state before\s+"+STATE,b)
             after = re.search(r"state after\s+"+STATE,b)
@@ -58,12 +58,16 @@ def ledger(text):
             inning, batting, batter, count, pitches, event = p.groups()
             pre = tuple(map(int,before.group(1).split(",")))
             post = tuple(map(int,after.group(1).split(",")))
-            position, label = field.groups()
+            positions, label = field.groups()
+            positions = [POSITIONS[int(p)] for p in re.findall(r"[1-9]",positions)]
+            if field.group(1).strip().endswith(","):
+                warnings.append(f"{team} {date} {i+1}: incomplete printed fielder list")
             side = "visitor" if label == "visiting" else "home"
             run_index = 6 if batting == "1" else 5
             entries.append(dict(chapter=ch, home=home, away=away,date=date,
                 inning=int(inning), side=side, batting_side=SIDE[batting],
-                batter=batter,event=event,position=POSITIONS[int(position)],
+                batter=batter,event=event,position=positions[0],positions=positions,
+                game_number=game_number,
                 state=pre[:4],pre=pre,post=post,
                 runs=post[run_index]-pre[run_index],
                 ordinal=i+1))
@@ -92,7 +96,17 @@ def match_events(old,new):
     pairs,only_old,only_new,ambiguous = [],[],[],[]
     for k in sorted(a.keys() | b.keys()):
         x,y = a[k],b[k]
-        if len(x)==len(y)==1:
+        # Resolve explicit doubleheader game numbers before considering the
+        # coarser key. Never match an explicit number to a different game.
+        for number in ("1","2"):
+            ox=[r for r in x if r.get("game_number")==number]
+            ny=[r for r in y if r["game_id"][-1]==number]
+            if len(ox)==len(ny)==1:
+                pairs.append((ox[0],ny[0]))
+                x.remove(ox[0])
+                y.remove(ny[0])
+        if len(x)==len(y)==1 and (x[0].get("game_number") is None or
+                                  x[0]["game_number"]==y[0]["game_id"][-1]):
             pairs.append((x[0],y[0]))
         elif not y:
             only_old.extend(x)
@@ -105,8 +119,9 @@ def match_events(old,new):
 
 def old_contrib(r):
     k = (r["home"],r["side"])
-    c = Counter({k+("error_count",""):1,k+("runs",""):r["runs"],
-                 k+("position",r["position"]):1})
+    c = Counter({k+("error_count",""):1,k+("runs",""):r["runs"]})
+    for position in r["positions"]:
+        c[k+("position",position)] += 1
     s = r["state"]
     if s in STATES:
         c[k+("base_group",base_group(s))] += 1
@@ -167,18 +182,18 @@ def reconcile(text,directory,output):
     write_csv(output/"cell_reconciliation.csv",
         ["chapter","home_team","fielding_side","metric","category","published",
          "recomputed","alternative","difference","printed_ledger_reconstruction",
-         "table_minus_printed","matched_event_change","unmatched_event_change",
+         "ledger_minus_printed","matched_event_change","unmatched_event_change",
          "evidence_categories"],out)
     pair_rows = []
     for a,b in pairs:
         modern_state = tuple(int(b[f]) for f in ("outs","on_first","on_second","on_third"))
         actual_pos = b["positions"].split(";")
         pair_rows.append([b["game_id"],b["event_id"],a["chapter"],a["ordinal"],a["batter"],
-            a["event"],a["side"],b["fielding_side"],a["position"],b["positions"],
+            a["event"],a["side"],b["fielding_side"],";".join(a["positions"]),b["positions"],
             ",".join(map(str,a["state"])),",".join(map(str,modern_state)),
             a["runs"],int(b["runs_on_play"]),int(b["runs_on_play"])-a["runs"],
             int(a["side"]!=b["fielding_side"]),int(a["state"]!=modern_state),
-            int(a["position"] not in actual_pos),int(len(actual_pos)>1)])
+            int(bool(Counter(a["positions"])-Counter(actual_pos))),int(len(actual_pos)>1)])
     write_csv(output/"matched_events.csv",
         ["game_id","event_id","chapter","printed_block","batter","event",
          "printed_side","current_side","printed_position","current_positions",
@@ -208,6 +223,8 @@ def reconcile(text,directory,output):
         matched_side_differences=sum(r[15] for r in pair_rows),
         matched_position_absent=sum(r[17] for r in pair_rows),
         matched_multiple_errors=sum(r[18] for r in pair_rows),
+        matched_extra_inning_side_differences=sum(
+            a["side"]!=b["fielding_side"] and a["inning"]>=10 for a,b in pairs),
         unmatched_current_opening_events=sum(r["event_id"]=="1" for r in only_new),
         unmatched_current_extra_innings=sum(int(r["inning"])>=10 for r in only_new),
         printed_cells=len(out),different_cells=len(differences),
@@ -219,6 +236,9 @@ def reconcile(text,directory,output):
                                                 ("matched_change",11),("unmatched_change",12))})
     (output/"reconciliation.json").write_text(json.dumps(info,indent=2)+"\n")
     print(json.dumps(info,indent=2))
+    print("EXAMPLES: matched events with different score increments")
+    for r in [row for row in pair_rows if row[14]][:8]:
+        print(r[0],r[1],r[5],"printed",r[12],"current",r[13])
     return info
 
 
