@@ -1,0 +1,69 @@
+name: M3 publication build
+on:
+  push:
+    branches: [m3-publication]
+  pull_request:
+    paths:
+      - 'publication/**'
+      - tests/test_m3_publication.py
+      - .github/workflows/m3-publication.yml
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful M2c workflow run containing the validated artifact
+        default: '52976103224'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Retrieve validated M2c data
+        uses: actions/download-artifact@v4
+        with:
+          name: m2c-comparative-analysis
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id || '52976103224' }}
+          path: validated
+      - name: Generate LaTeX
+        run: |
+          python publication/generate.py validated/database validated/comparisons publication/generated
+          cat publication/generated/macros.tex
+      - name: Install TeX and PDF inspection tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-latex-recommended texlive-latex-extra texlive-pictures lmodern poppler-utils
+      - name: Compile chapter and complete supplement
+        working-directory: publication
+        run: |
+          for name in statistics-chapter team-tables; do
+            pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "$name.tex"
+            pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "$name.tex"
+            pdfinfo "$name.pdf"
+            if grep -E 'Overfull \\hbox|Overfull \\vbox|undefined references|Undefined control sequence' "$name.log"; then
+              echo "Layout or reference check failed: $name"
+              exit 1
+            fi
+          done
+          pdftotext statistics-chapter.pdf chapter-text.txt
+          test -s chapter-text.txt
+      - name: Preserve publication artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3-publication
+          path: |
+            publication/*.pdf
+            publication/*.tex
+            publication/*.py
+            publication/*.log
+            publication/generated/
+          if-no-files-found: error
