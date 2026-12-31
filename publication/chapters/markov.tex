@@ -1,0 +1,324 @@
+\chapter{Run Expectancy, Digraphs and Markov Chains}
+\label{ch:markov}
+
+\section{Why immediate scoring is not enough}
+
+A leadoff single and a leadoff groundout may both score zero
+runs. Their consequences for the rest of the inning differ.
+An error that puts a runner on base can likewise change the
+offense's future opportunities without scoring immediately.
+The mathematical idea is to assign a value to each state,
+then evaluate changes in that value.
+
+Run expectancy and the RE24 framework are established
+sabermetric tools \cite{FanGraphsRE24}; absorbing Markov models
+of baseball have a long history \cite{BukietHaroldPalacios1997}.
+We use the validated event data to build two distinct estimates
+of future runs and investigate their relationship.
+
+\section{A directed graph of the half-inning}
+
+The vertex set is \(\mathcal S\cup\{\partial\}\), where
+\(\mathcal S\) is the set of 24 base-out states and
+\(\partial\) represents the completed half-inning. Each observed
+transition has an initial state \(s\), successor \(t\), error label
+\(e\in\{0,1\}\), and immediate runs \(r\). Aggregate edges of the
+same triple \((s,t,e)\) to obtain frequency and reward totals.
+This is a labelled directed multigraph: two labels can connect
+the same ordered pair of vertices. Self-loops are allowed.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Latex,vertex/.style={draw,rounded corners,minimum width=2.5cm,minimum height=8mm,fill=blue!5}]
+\node[vertex] (a) at (0,2.7) {$(0,0,0,0)$};
+\node[vertex] (b) at (7,2.7) {$(0,1,0,0)$};
+\node[vertex] (c) at (0,0) {$(1,0,0,0)$};
+\node[vertex] (d) at (7,0) {$(1,1,0,0)$};
+\node[vertex,fill=gray!12] (z) at (3.5,-1.6) {$\partial$};
+\draw[->,thick,blue!70!black] (a) to[bend left=18] node[above]{Single} (b);
+\draw[->,thick,orange!85!black] (a) to[bend right=18] node[below]{Reach on error} (b);
+\draw[->,thick] (a)--node[left]{Out}(c);
+\draw[->,thick] (b)--node[right]{Out}(d);
+\draw[->,orange!85!black] (a) to[loop above,looseness=6] node[above]{Foul error}(a);
+\draw[->,dashed] (c)--(z);
+\draw[->,dashed] (d)--(z);
+\end{tikzpicture}
+\caption{Illustrative subgraph of possible transitions. Error-labelled
+edges are orange; dashed arrows stand for subsequent paths to the
+third out, not single-play transitions.}
+\label{fig:transition-graph}
+\end{figure}
+
+Figure~\ref{fig:transition-graph} illustrates why a transition
+cannot identify the underlying play uniquely. The same change
+from empty bases to first base can arise from a clean single,
+a walk or an error. The error label supplies information absent
+from the vertices alone.
+
+\section{Observed run expectancy}
+
+To avoid imputing unobserved scoring opportunities in walk-off
+innings or mixing regulation innings with automatic-runner
+extra innings, the primary population comprises completed
+half-innings in innings 1--9. This is a selected population:
+it does not estimate uncensored future runs for an unfinished
+half-inning. There are \REPlays\ eligible events, including
+\REErrors\ error plays. We exclude \REExcluded\ events from
+the all-event population of Chapter~\ref{ch:error-statistics}.
+
+For each visit to state \(s\), let \(F\) count the runs on
+the current play and all subsequent plays in its half-inning.
+The empirical expectancy is
+\[
+ R(s)=\frac{1}{n_s}\sum_{\text{visits to }s}F,
+ \qquad R(\partial)=0.
+\]
+Here \(n_s\) is the number of eligible events starting in state
+\(s\). Multiple visits to the same state in a half-inning
+are counted separately. The parser's later-run field is checked
+against a reverse sum of actual runs. Adjacent post- and
+pre-play states are checked within each half-inning.
+
+\begin{figure}[htbp]
+\centering
+\input{generated/book/re-heatmap.tex}
+\caption{Observed run expectancy, pooled over the four seasons.
+The units are future runs through the end of the selected
+half-inning, including runs on the current play.}
+\label{fig:re-heatmap}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\input{generated/book/re.tex}
+\caption{The same 24 observed expectancy values, in tabular form.}
+\label{tab:re}
+\end{table}
+Figure~\ref{fig:re-heatmap} and Table~\ref{tab:re} show the
+observed surface. It is not a transition probability matrix:
+each cell contains a mean number of runs, which may exceed one.
+
+\section{Edge values and telescoping sums}
+
+For a realized transition from \(s\) to \(t\), define
+\[
+ v=r+R(t)-R(s).
+\]
+This is the RE24 value relative to our observed reference
+surface. It is measured from the offense's perspective.
+
+A leadoff reach-to-first play scoring no runs has value
+approximately \REFirstDelta\ runs: first base with no outs
+has expectancy \REFirst, whereas the empty zero-out state
+has expectancy \REInitial. Retiring the leadoff batter while
+leaving bases empty has value approximately \REOutDelta.
+A clean single and an error that produce the same state
+transition and runs have the same RE24 value. The measure
+prices the realized transition, not its cause.
+
+For a completed half-inning with successive states
+\(s_0,s_1,\ldots,s_k=\partial\), the potential differences telescope:
+\begin{align*}
+ \sum_{i=0}^{k-1}v_i
+ &=\sum_{i=0}^{k-1}r_i+
+      \sum_{i=0}^{k-1}(R(s_{i+1})-R(s_i))\\
+ &=\sum_{i=0}^{k-1}r_i-R(s_0).
+\end{align*}
+This identity is exact for any choice of potential with terminal
+value zero; no Markov assumption is required.
+
+\begin{table}[htbp]
+\centering
+\input{generated/book/re-values.tex}
+\caption{Realized runs and RE24 by error label, for the completed
+regulation half-inning population, using one pooled surface.}
+\label{tab:re-values}
+\end{table}
+
+The mean value on error plays is \REErrorValue\ runs
+(Table~\ref{tab:re-values}), consisting of \REErrorRuns\
+immediate runs and \REFutureChange\ runs of change in future
+expectancy. These are means on the same observed error events.
+They do not say how many runs would have been prevented without
+the error. An error-free counterfactual would need additional
+assumptions or data. Official unearned runs are yet another
+quantity, defined under baseball's scoring rules.
+
+\FloatBarrier
+\section{Fitting an absorbing Markov model}
+\label{sec:markov-fit}
+
+A Markov model supposes that the distribution of the next state,
+conditional on the current state, does not depend on the previous
+history. A time-homogeneous fitted model uses the same transition
+probabilities on every visit. We do not assume that this property
+holds literally for MLB games.
+
+Let \(n_{st}\) count transitions from \(s\) to \(t\), combining
+the two error labels. Let \(a_s\) be the total immediate runs
+on edges starting at \(s\). For the transient states, set
+\[
+ P_{st}=\frac{n_{st}}{n_s},\qquad
+ b_s=\frac{a_s}{n_s},\qquad n_s=\sum_{t\in\mathcal S\cup\{\partial\}}n_{st}.
+\]
+The full fitted matrix, with terminal state absorbing, is
+row-stochastic (its rows sum to one); it need not be doubly
+stochastic. Its transient submatrix \(P\) is substochastic.
+
+Every state appearing in our completed paths has a
+positive-probability path to the terminal vertex: take the
+remainder of any observed path through that state. The state
+set is finite, so there is a common finite length bound \(L\)
+and a positive lower bound \(\epsilon\) on absorption within
+\(L\) steps. The probability of surviving \(kL\) steps is
+at most \((1-\epsilon)^k\). Thus \(P^k\to0\), \(I-P\) is
+invertible, and the fundamental matrix is
+\[
+ (I-P)^{-1}=I+P+P^2+\cdots.
+\]
+Its \((s,t)\) entry is the model's expected number of visits
+to \(t\) starting from \(s\), counting the initial visit.
+The fitted expected total reward \(M\) satisfies
+\[
+ M=b+PM,\qquad M=(I-P)^{-1}b.
+\]
+The code solves this finite linear system by pivoted elimination
+and checks the fitted residual. The data include all 24 states.
+
+\section{An exact flow identity}
+\label{sec:flow}
+
+The fitted potential has an appealing property that is not
+an assumption about the baseball process.
+
+\paragraph{Proposition.}
+For a finite collection of \(H>0\) completed half-innings,
+each starting at \(s_0=(0,0,0,0)\), with all transient states
+visited, the fitted Markov expectancy at \(s_0\) equals the
+observed mean runs per completed half-inning:
+\[
+ M(s_0)=\frac{\sum_s a_s}{H}.
+\]
+
+\paragraph{Proof.}
+Every visit either starts a half-inning or arrives along a
+preceding edge. Flow conservation gives
+\[
+ n_t=H{\bf1}_{\{t=s_0\}}+\sum_{s\in\mathcal S}n_{st}.
+\]
+With \(n\) the column vector of state-visit counts and
+\(e_{s_0}\) the coordinate vector of the initial state,
+\[
+ n^\top(I-P)=H e_{s_0}^\top.
+\]
+Multiplying on the right by \(M\), and using \((I-P)M=b\),
+gives \(HM(s_0)=n^\top b=\sum_s a_s\).
+The final sum counts each observed run once. \(\square\)
+
+Our independent data audit counts \REHalves\ completed
+regulation half-innings with \RERuns\ runs, giving
+\MarkovInitial\ runs per half-inning, equal to the fitted
+initial value. The empirical state-visit average is instead
+\REInitial. A state may be revisited; for example, a leadoff
+home run leaves the bases empty with no outs, and the next
+visit to \(s_0\) is not the start of a new half-inning.
+
+The aggregate of realized RE24 using \(R\) is
+\(H(M(s_0)-R(s_0))\), or \FlowRETotal\ runs in our data.
+Using \(M\) as the potential yields zero in aggregate, and
+zero mean conditional on each state, by construction.
+That identity is a model-fitting property, not a guarantee
+of out-of-sample calibration.
+
+\section{Why observed and fitted expectancy can differ}
+\label{sec:markov-limit}
+
+Let \(q_{ste}\) be the observed mean number of runs
+\emph{after} a transition with starting state \(s\), ending
+state \(t\), and error label \(e\). Let \(w_{ste}\) be its
+frequency among transitions starting at \(s\). Omitting
+zero-frequency terms, exact sample accounting gives
+\[
+ R(s)=b_s+\sum_{t,e}w_{ste}q_{ste}.
+\]
+In general the conditional average \(q_{ste}\) need not
+equal the marginal state-visit average \(R(t)\).
+Define the observed Bellman residual
+\[
+ d_s=b_s+(PR)_s-R(s)
+     =\sum_{t,e}w_{ste}\bigl(R(t)-q_{ste}\bigr).
+\]
+Subtracting the fitted equation yields the exact algebraic
+identity
+\[
+ (I-P)(M-R)=d,\qquad M-R=(I-P)^{-1}d.
+\]
+In particular, \(R=M\) if and only if this residual vector is
+zero, but even a zero residual would not establish equality
+of the full conditional distributions.
+
+\begin{table}[htbp]
+\centering
+\input{generated/book/markov-gap.tex}
+\caption{Fitted minus observed expectancy, in runs, pooled over
+the selected half-innings.}
+\label{tab:markov-gap}
+\end{table}
+
+The largest absolute observed/fitted gap is \REGap\ runs
+(Table~\ref{tab:markov-gap}); the largest absolute observed
+Bellman residual is \REResidual\ runs per event. An early
+implementation incorrectly imposed a zero residual on \(R\).
+The full-season checks exposed the mistake; the revised code
+verifies actual future-run suffix conservation and the fitted
+Bellman equation separately. Finite-sample variation,
+heterogeneous games and the selected population can all
+contribute to the observed differences.
+
+\section{Same successor, different histories}
+
+Consider transitions from the empty zero-out state to first
+base with no outs, followed by another observed event in
+the same completed regulation half-inning. In the inspected
+population no runs score on these arrival transitions. Compare
+the future runs starting at the successor, classifying the
+arrival by its error label.
+
+\begin{table}[htbp]
+\centering\small
+\resizebox{\linewidth}{!}{\input{generated/book/arrivals.tex}}
+\caption{Observed subsequent runs after the same origin-to-successor
+transition, by the error label of the arrival. N counts arrivals,
+not independent games.}
+\label{tab:arrival}
+\end{table}
+
+Table~\ref{tab:arrival} gives a concrete example of information
+not represented in the two base-out states. The pooled observed
+mean after an error-labelled arrival is \ArrivalErrorMean\
+runs, versus \ArrivalNonerrorMean\ after a non-error arrival:
+a difference of \ArrivalGap\ runs. This is an exploratory
+comparison of conditional sample means. It is not a calibrated
+test of the Markov property, and does not establish that an
+error causes more subsequent runs than a clean arrival.
+Different batters, pitchers and game conditions may contribute
+to the difference. Multiple events within games are dependent.
+
+\section{What would a richer model require?}
+
+A fuller state might include batting order, batter and pitcher
+identity, inning, score, ball-strike count or recent history.
+Expanding the state set can improve the information available
+to a model but also reduce the data available per state.
+A useful next study would compare prediction of subsequent
+runs on held-out games, with a specified scoring rule and
+dependence-aware uncertainty. Such a study should distinguish
+in-sample model fit from prediction; our four seasons have
+already been inspected. The present chapter provides a
+reproducible mathematical baseline, not a claim that a richer
+model must be better.
+
+The transition graph makes the distinction tangible: actual
+paths supply exact flow and reward identities, while the
+fitted chain supplies a deliberately simplified stochastic
+representation. The two should not be confused.
