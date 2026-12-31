@@ -71,50 +71,137 @@ and~\ref{ch:markov} explain our particular estimands and limitations.
 
 \chapter{Game states and Retrosheet}
 \label{ch:states}
-\section{The full state and its projection}
-A convenient encoding of a game immediately before a play is
-\[
- x=(o,b_1,b_2,b_3,i,v,h,a).
-\]
-Here \(o\) counts outs; \(b_j\) is 1 when base \(j\) is occupied and
-0 otherwise; \(i\) is the inning; \(v,h\) are visitor and home
-scores; and \(a=0\) indicates the visiting offense, \(a=1\) the
-home offense. The encoding is a summary, not a complete description
-of the players, pitch count, or all circumstances of the game.
+\input{chapters/markov-basics.tex}
 
-For example, \(x=(2,1,1,1,3,4,5,0)\) describes two outs and
-loaded bases in the third inning, with the visitors batting and
-trailing 4--5. Much of the analysis depends only on its projection
+\section{Baseball game states}
+\label{sec:game-state}
+
+\begin{definition}[Eight-coordinate game state]
+At a nonterminal event boundary, with fewer than three outs,
+the game state is the tuple
+\[
+ x=(o,b_1,b_2,b_3,i,v,h,a)
+\]
+where \(o\in\{0,1,2\}\) is the out count,
+\(b_j\in\{0,1\}\) indicates whether base \(j\) is occupied,
+\(i\geq1\) is the inning number, \(v,h\geq0\) are the integer
+visitor and home scores, and \(a\in\{0,1\}\) denotes the
+batting side (0 visiting, 1 home).
+\end{definition}
+
+This is the original edition's eight-coordinate representation
+\cite{Joyner2024}. For example, \(x=(2,1,1,1,3,4,5,0)\)
+describes two outs and loaded bases in the third inning,
+with the visitors batting and trailing 4--5. The possible
+tuples form a countable set, since innings and scores are
+not bounded in the abstract model. Not every tuple need
+be reachable under the rules of a particular game.
+
+\begin{definition}[Extended game state]
+When the ball-strike count is known, the ten-coordinate state
+is
+\[
+ \widetilde x=(o,b_1,b_2,b_3,i,v,h,a,c_b,c_s),
+\]
+where \(c_b\in\{0,1,2,3\}\) counts balls and
+\(c_s\in\{0,1,2\}\) counts strikes at a live plate appearance.
+\end{definition}
+
+A fourth ball or third strike is an event outcome, not a
+live count at the next pitch. A count may be unknown in a
+historical record; an unknown value must not be interpreted
+as zero. At a new plate appearance the count starts at
+zero balls and zero strikes. Neither representation specifies
+the identities of the players, the batting-order position,
+or the entire history. Even the extended state is a summary,
+not automatically a sufficient state for a Markov model.
+
+\section{Events, transitions and the two-team model}
+
+Let \(e_n\) denote the \(n\)-th analytical event. Its
+\emph{pre-play state} \(x_n^-\) describes the situation just
+before the event. Its \emph{post-play state} describes the
+result after applying outs, runs and runner advances. For a
+third-out event we distinguish the terminal result, with
+three outs, from the reset state of the next half-inning.
+A state transition is the ordered pair of pre-play state and
+successor state, under a specified convention. Within a
+half-inning, consecutive analytical events share the same
+base-out boundary state, except where an explicit rule or
+record changes it; the parser accounts for such adjustments.
+For pitch counts, the event record's count and pitch history
+must be interpreted according to Retrosheet's conventions.
+
+The first edition proposed a two-team extension of a
+randomized baseball model. Let \(K_0(x,t)\) and \(K_1(x,t)\)
+be transition kernels (nonnegative row probabilities summing
+to one) for the visiting and home offenses, respectively.
+They are specified on an appropriate game-state space that
+also includes a terminal game state. If \(a(x)\) is the
+batting side, define the combined kernel by
+\[
+ K(x,t)=K_{a(x)}(x,t)
+\]
+at nonterminal states, and make the terminal game state
+absorbing. The chosen kernel includes the applicable state
+updates and resets. This defines a homogeneous Markov model
+provided the kernel depends only on the retained state.
+If player identity or batting-order information is necessary,
+the state must be enlarged, or a further averaging assumption
+must be made. The two kernels are model inputs, not a claim
+that actual plays or teams are independent.
+
+In standard batting order, a completed visiting half-inning
+is followed by the home half of the same inning; after the
+home half the inning number advances. More generally, the
+half-inning order follows the game record, including the
+home-team-bats-first flag. Game termination is checked
+before resetting for another half-inning, and the automatic
+runner rule changes the next initial base occupancy where
+applicable. These are separate from a model that stops at
+the third out of a single half-inning.
+
+\section{The base-out projection}
+
+Most of the analysis uses the projection
 \[
  \pi(x)=(o,b_1,b_2,b_3)\in\mathcal S
  =\{0,1,2\}\times\{0,1\}^3.
 \]
-The projection discards information, which is precisely why
-a fitted Markov chain on \(\mathcal S\) requires careful interpretation.
+There are \(3\cdot 2^3=24\) such states. The program indexes
+them by \(8o+b_1+2b_2+4b_3\), so the empty zero-out state
+has index 0 and the loaded two-out state has index 23.
+A separate terminal index 24 is used only in the half-inning
+graph.
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[node distance=1.2cm,>=Latex]
-\node[draw,rounded corners,align=center,minimum width=4.1cm] (full)
- {Full game state\\$(o,b_1,b_2,b_3,i,v,h,a)$};
-\node[draw,rounded corners,align=center,right=of full,minimum width=3.8cm] (reduced)
+\begin{tikzpicture}[node distance=1.1cm,>=Latex,
+  statebox/.style={draw,rounded corners,align=center,
+  minimum width=6.1cm,minimum height=1.1cm}]
+\node[statebox,fill=blue!5] (ext)
+ {Extended state\\$(o,b_1,b_2,b_3,i,v,h,a,c_b,c_s)$};
+\node[statebox,below=of ext] (full)
+ {Eight-coordinate state\\$(o,b_1,b_2,b_3,i,v,h,a)$};
+\node[statebox,fill=teal!8,below=of full] (reduced)
  {Base-out state\\$(o,b_1,b_2,b_3)$};
-\draw[->,thick] (full)--node[above]{$\pi$}(reduced);
-\node[below=of full,align=center] (other) {Inning, score, batting side};
-\draw[dashed] (full)--(other);
+\draw[->,thick] (ext)--node[right,font=\small]{Forget count}(full);
+\draw[->,thick] (full)--node[right,font=\small]{Forget inning, score, side}(reduced);
 \end{tikzpicture}
-\caption{Projection from the eight-coordinate encoding to the
-four-coordinate base-out state. Player identity and pitch count are
-not encoded even in the eight-coordinate state.}
+\caption{Successive state projections. Neither the eight- nor
+ten-coordinate encoding includes all potentially relevant player
+and game information.}
 \label{fig:projection}
 \end{figure}
 
-The number of states is \(3\cdot 2^3=24\). The software indexes
-them by \(8o+b_1+2b_2+4b_3\), so that the empty, zero-out state has
-index 0 and the loaded, two-out state index 23. A separate terminal
-index 24 is used only in the half-inning graph. Figure~\ref{fig:projection}
-shows the distinction between the encodings.
+The 24 states in Figure~\ref{fig:projection} are a useful
+reduction, not a proof that the simplified process is Markovian.
+The precise condition for a finite Markov chain to admit
+such a reduction is developed next.
 
+\input{chapters/lumpability.tex}
+
+\FloatBarrier
 \section{Reading an event file}
 Retrosheet event files describe games through comma-separated
 records \cite{Retrosheet}. The following is a brief reading guide:
@@ -125,6 +212,8 @@ Record & Purpose\\
 \midrule
 \texttt{id} & Unique game identifier, including the designated home
 club, date and game number.\\
+\texttt{version} & Event-format version record.\\
+\texttt{com} & Comment explaining an event or unusual circumstance.\\
 \texttt{info} & Game metadata, such as teams and location.\\
 \texttt{start} & Starting player and lineup information.\\
 \texttt{sub} & Substitution record.\\
@@ -155,11 +244,17 @@ fielder, with no out, run or runner advance. The projected state
 was \((0,0,0,0)\) both before and after. The batter remained at
 the plate. The raw record is quoted from the historical edition;
 the event ID, state and credit are checked against the current
-validated ledger. This example illustrates why self-loops belong
-in a baseball transition graph, and why the count can contain
-information that the projected state does not.
+validated ledger. In the first edition such a play was called an \emph{infinity
+play}: it leaves the eight-coordinate state unchanged.
+We retain this terminology, relative to the chosen encoding.
+Its graph-theoretic representation is a self-loop. The foul
+changes the live count from 3--1 to 3--2, so it is not an
+infinity play for the ten-coordinate representation.
+A non-bunt foul with two strikes can leave even that
+representation unchanged. The term does not assert that
+an actual game can continue forever.
 
-\section{Outs, runs and inning boundaries}
+\section{The Conservation of Runners Law}
 Before a third-out reset, a simple accounting relation can be
 useful. In a conventional transition with no discarded or newly
 placed runners, let $B$ be 1 if the batter completes a plate
@@ -170,7 +265,9 @@ appearance and 0 otherwise. Then
 Here $b'_j$ describes the bases after the play, $\Delta o$ is the
 number of outs recorded on it, and $r$ is the number of runs scored.
 For example, a two-run double with runners on second and third gives
-$2+1=1+0+2$. This requires the stated accounting assumptions;
+$2+1=1+0+2$. This is the Conservation of Runners Law of the first edition,
+written using pre- and post-play states rather than consecutive
+post-play records. It requires the stated accounting assumptions;
 it is not a universal equation for raw records. A non-batter
 event can remove a runner without introducing a batter. At the
 third out remaining runners are abandoned and the next half-inning
