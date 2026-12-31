@@ -282,7 +282,7 @@ def build(m2,m4,out):
     body=body[:start]+r"The operational DER is defined in Section~\ref{sec:der}."+"\n\n"+body[stop:]
     body=body.replace("in these seasons.", "in these seasons, calculated before rounding (the rounded table can differ slightly).")
     body=body.replace(marker,r"\input{chapters/robustness.tex}"+"\n"+marker)
-    body=body.replace("The original Uniformity Hypothesis concerns exposure: empty bases occur\nmore than twice as often as a lone runner on first, pooling all out\ncounts.",r"""The original Uniformity Hypothesis concerns exposure. It states that
+    body=body.replace("The Uniformity Hypothesis concerns exposure: empty bases occur\nmore than twice as often as a lone runner on first, pooling all out\ncounts.",r"""The Uniformity Hypothesis concerns exposure. It states that
 \begin{equation}\label{eq:uniformity}
  \frac{\sum_{o=0}^2 N_{(o,0,0,0)}}{\sum_{o=0}^2 N_{(o,1,0,0)}}>2.
 \end{equation}

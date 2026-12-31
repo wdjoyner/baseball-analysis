@@ -4,9 +4,9 @@
 
 \section{Two questions about uniformity}
 
-In the first edition of this book, we asked whether errors occur uniformly
-across game states. There are two separate questions: how often a state
-occurs, and how often an error occurs when the game is in that state.
+Do errors occur uniformly across game states? There are two distinct
+questions: how often a state occurs, and how often an error occurs
+when the game is in that state.
 
 We use Retrosheet regular-season data for \StudyYears:
 \StudyGames\ games, \StudyPlays\ plays, \StudyErrorPlays\ error-containing
@@ -80,7 +80,7 @@ error counts alone are therefore not a test of equal risk.
 
 \section{Empty bases and a lone runner on first}
 
-The original Uniformity Hypothesis concerns exposure. It states that
+The Uniformity Hypothesis concerns exposure. It states that
 \begin{equation}\label{eq:uniformity}
  \frac{\sum_{o=0}^2 N_{(o,0,0,0)}}{\sum_{o=0}^2 N_{(o,1,0,0)}}>2.
 \end{equation}
@@ -313,14 +313,11 @@ denominator is zero or a Wald covariance is singular; it does not
 impute a probability or silently omit a state. Repeated teams, series, scorers and season
 conditions can create dependence between games that the game-cluster
 covariance does not address. The error risks are per event,
-not per fielding opportunity or individual fielder. This chapter
-addresses the original book's questions using the specified event
-population and does not attempt a comprehensive review of prior
-sabermetric research.
+not per fielding opportunity or individual fielder. These results concern the specified event population.
 
 The analytical programs and publication generators described in Chapter~\ref{ch:methods} reconstruct the numerical tables and figures from validated data. The pipeline checks game-level runs and
 charged errors against the game logs and checks the Python state engine
 against Chadwick, then verifies hashes and aggregate consistency.
-The source code, validation records, and original 2023 edition
+The source code and validation records
 are available at \url{https://github.com/wdjoyner/baseball-analysis}.
 
