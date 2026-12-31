@@ -17,11 +17,11 @@ the M2a audit, job 163989428762. The original PDF remains immutable.
 | Conservation of Runners Law | Ch.2 original name restored, corrected pre/post indexing and accounting assumptions retained |
 | Infinity plays | Ch.2 and glossary, self-loop relative to a chosen encoding, original FLE7 example |
 | State resets | Ch.2 terminal result vs subsequent reset, batting order, extra innings |
-| 24-state graph | Ch.5 restores definition as historical feasibility graph, distinguishes new empirical terminal multigraph; original 182-edge count is reported with attribution, not independently certified |
+| 24-state graph | Ch.5 restores definition as historical feasibility graph, distinguishes new empirical terminal multigraph; original 182-edge count could not be reproduced; relaxed 274-pair enumeration and observed support added |
 | §2.1.4 Uniformity Hypothesis | Ch.4 retains precise exposure hypothesis, separate from equality of conditional risks |
 | §2.2 Retrosheet notation | Ch.2 and App.B restore eight original record types, field and position codes, selected pitch symbols, event modifiers and advances, several historical examples, schematic fielding diagram |
 | §2.3 Orioles opener | App.B selected historical examples and existing independently validated nine-event trace; not entire raw record |
-| §2.4 transition frequencies | Ch.5 observed edge frequencies and Markov estimator; historical 35% Rule restored with its joint-frequency denominator explained, not re-estimated |
+| §2.4 transition frequencies | Ch.5 observed edge frequencies and Markov estimator; historical 35% Rule re-estimated using joint and conditional frequencies from the verified archive |
 | §3.1 UZR, DRS, OAA, RED, TZR, SDI, DRA | Ch.3 definitions restored, historical 2013 SDI composition distinguished from current sources |
 | §3.2 DER | Ch.3 existing operational formula and opportunity caveats retained |
 | §3.2 normalization | Ch.6 explicit signed standardized scores with population standard deviation |
@@ -39,10 +39,43 @@ revision, not a claim of an exhaustive audit of every one of the
 1,347 original pages. The historical legal graph's reported edge
 count has not been independently reconstructed, the complete
 Retrosheet hit-location grid is linked rather than replicated,
-and the 35% Rule is interpreted historically rather than re-estimated.
+and the full historical legal-graph construction remains unresolved.
 The original post-play indexing and doubly stochastic footnote
-are not repeated. Historical raw examples are explicitly identified
-as such, not claimed independently verified against the latest data.
+are not repeated. Claude independently located the quoted historical raw examples
+verbatim in the current 2023 event files.
 The statistical code, committed generated tables and numerical
 research results are unchanged. No new license, tag or release
 is created by this revision.
+
+## Response to Claude's PR 16 report
+
+Claude's report (December 31, 2026, reviewed head 37bfdb9) confirms
+the mathematics, 52 tests and the 49-page build at that head. The
+revisions clarify countable-state lumpability, the shared clock and
+absorption convention, unused kernel rows, the proof's conditioning
+step, and reward preservation via powers of transient matrices.
+A positive lumpability example accompanies the counterexample.
+The extended-state example, displayed tuple, glossary and float
+placement were revised. The existing book citation-key scheme is
+retained. The pre/post-indexing revision is recorded here rather
+than discussed as an editorial change in the running text.
+
+Independently reproduced from SHA-256-verified M4b archive 18339507488:
+274 relaxed nonterminal pairs (24 loops) and 19 terminal pairs;
+267 observed batter nonterminal pairs and 17 terminal pairs;
+268 all-event nonterminal pairs and 17 terminal pairs. All observed
+pairs belong to the relaxed enumeration. The relaxed model does not
+encode every baseball rule and is not an exact legal-graph count.
+The 35% Rule numerator counts are 122056, 90158, 72276, giving
+284490/758762 = 37.49397044132416%; conditional on empty bases,
+284490/414138 = 68.69449313996784%. See
+publication/audit_state_graph.py for reproduction. The numerical
+chapter additions are descriptive and use the same pinned data.
+
+SABR's November 22 calculation notice confirms the historical
+70/30 group weights. Its earlier results page swaps RED and Total
+Zone between the groups. Both sources are cited, rather than silently
+reconciling that discrepancy. The referee's verbatim-record checks
+are attributed to Claude, not represented as a new independent
+raw-file audit by the author. Final CI status is separate from the
+referee's earlier successful build.
