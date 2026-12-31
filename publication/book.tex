@@ -7,6 +7,8 @@
 % PGFPlots 1.16 supports the features used by these figures.
 \pgfplotsset{compat=1.16}
 \newtheorem{proposition}{Proposition}[chapter]
+\theoremstyle{definition}
+\newtheorem{definition}[proposition]{Definition}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{pdftitle={The Mathematics of Baseball Errors},pdfauthor={David Joyner}}
 \input{generated/macros.tex}
@@ -60,6 +62,19 @@ contributions.
 \backmatter
 \begin{thebibliography}{99}
 \input{../notes/m4a-bibliography.tex}
+\bibitem{KemenySnell1976}
+J. G. Kemeny and J. L. Snell, \emph{Finite Markov Chains},
+Springer, 1976, Chapter 6 (especially Theorem 6.3.2).
+\bibitem{SABRSDI}
+Society for American Baseball Research, SABR Defensive Index.
+\url{https://sabr.org/sdi}.
+\bibitem{SABRSDI2013}
+Society for American Baseball Research, 2013 SABR Defensive Index
+calculations revealed.
+\url{https://sabr.org/latest/2013-sabr-defensive-index-calculations-revealed/}.
+\bibitem{BRFielding}
+Baseball-Reference, Position player WAR calculations and details.
+\url{https://www.baseball-reference.com/about/war_explained_position.shtml}.
 \bibitem{Lindsey1963} G. R. Lindsey, An investigation of strategies
 in baseball, \emph{Operations Research} \textbf{11}(4) (1963), 477--501.
 \url{https://doi.org/10.1287/opre.11.4.477}.
