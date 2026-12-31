@@ -1,0 +1,37 @@
+\documentclass[11pt,oneside,openany]{book}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,booktabs}
+\usepackage[hidelinks]{hyperref}
+\input{generated/macros.tex}
+\title{\Huge The Mathematics of Baseball Errors\\[8pt]\Large Team Reference Supplement\\[6pt]\large MLB regular seasons \StudyYears}
+\author{David Joyner}
+\date{Manuscript draft for independent review}
+\begin{document}
+\frontmatter
+\maketitle
+\chapter*{Guide to the tables}
+The first part reports actual defending clubs: home and away are
+splits of the club's own defense. E denotes individual charged
+errors; risk is the number of error plays divided by the number
+of defensive events. These rates are crude, not standardized.
+
+The second part preserves the original book's designated-home-game
+population. The visitor column pools opposing defenses in those
+games. Position totals count individual charged errors; EP denotes
+error plays in the state tables. A dash denotes no exposure.
+Retrosheet season codes are retained, including OAK and ATH.
+
+The information used here was obtained free of charge from and is
+copyrighted by Retrosheet. Interested parties may contact Retrosheet
+at \url{https://www.retrosheet.org}.
+\chapter*{Club-season index}
+Select a club code to jump to its designated-home-game table.
+\input{generated/book/navigation.tex}
+\tableofcontents
+\mainmatter
+\chapter{Actual defending clubs}
+\input{generated/team-index.tex}
+\chapter{Designated home-game tables}
+\input{generated/book/catalog.tex}
+\end{document}
