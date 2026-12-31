@@ -338,6 +338,58 @@ over time in the role of team fielding relative to pitching.
 Our counts are complementary to, rather than replacements for,
 those measures.
 
+\section{Other defensive metrics}
+\label{sec:defensive-metrics}
+
+The first edition introduced a range of defensive measures
+\cite{Joyner2024}. We retain their definitions for context.
+Their common reference point is performance relative to
+a baseline, but their inputs and statistical methods differ.
+
+\begin{description}
+\item[UZR (Ultimate Zone Rating).] Mitchel Lichtman's
+zone-based estimate of defensive runs saved or cost relative
+to an average defender at the position. Its components
+include fielding range, errors, throwing and double plays
+where applicable.
+\item[DRS (Defensive Runs Saved).] A system developed by
+John Dewan and Sports Info Solutions for estimating defensive
+runs above or below a reference defender, using recorded
+fielding opportunities and other components of defensive
+performance.
+\item[OAA (Outs Above Average).] A Statcast estimate of
+outs above or below expectation based on the difficulty of
+fielding opportunities. An out on a play with predicted
+out probability \(p\) contributes \(1-p\) in the simple
+opportunity-based interpretation; a failure contributes
+\(-p\). The tracking model and eligible opportunities
+depend on position.
+\item[RED (Runs Effectively Defended).] Chris Dial's
+zone-based measure of defensive run value.
+\item[TZR (Total Zone Rating).] Sean Smith's estimates
+of fielding runs above or below average using available
+play-by-play and fielding information. The inputs vary
+with historical data availability.
+\item[DRA (Defensive Regression Analysis).] Michael
+Humphreys's regression-based estimate of defensive run
+value from conventional fielding and related statistics.
+\item[SDI (SABR Defensive Index).] A composite defensive
+measure developed by the Society for American Baseball
+Research. Its original 2013 construction combined DRS,
+UZR and RED (zone measures) with DRA and Total Zone.
+SABR has subsequently incorporated other data sources.
+The original component list is a historical description,
+not a claim about the current proprietary weighting.
+\end{description}
+
+See SABR's descriptions of SDI and its historical components
+\cite{SABRSDI,SABRSDI2013}, Baseball-Reference's description
+of historical fielding estimates \cite{BRFielding}, and the
+Statcast glossary \cite{MLBOAA}. The measures above are
+not interchangeable, and we do not compute them in this
+book. They give context for the simpler DER and error
+statistics which we can reproduce directly.
+
 \section{Choosing a denominator}
 Suppose a club commits 80 errors in 6,000 defensive plays, 79 of
 which contain an error. Its charged errors per play are \(80/6000\);
