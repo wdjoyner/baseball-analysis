@@ -19,7 +19,8 @@ Symbol & Meaning\\
 \(R(s)\) & Observed state-visit run expectancy.\\
 \(M(s)\) & Fitted Markov run expectancy.\\
 \(b\) & Mean immediate run reward vector.\\
-\(d\) & Empirical Bellman residual in Chapter~\ref{ch:markov}.\\
+\(d\) & Wald contrast vector (Chapter~\ref{ch:error-statistics}); empirical Bellman residual (Chapter~\ref{ch:markov}).\\
+\(H\) & Hits in DER; number of completed half-innings in the flow identity.\\
 RE24 & Realized value \(r+R(t)-R(s)\).\\
 DER & Operational defensive efficiency ratio.\\
 ROE & Primary reach-on-error event.\\
@@ -81,7 +82,7 @@ release used in the first edition was not supplied, so individual
 differences cannot automatically be attributed to Retrosheet
 corrections.
 
-The M2a.1 reconciliation compares 1,567 published numerical
+The historical reconciliation compares 1,567 published numerical
 cells, of which 251 differ from the corrected computation.
 The Dodgers' historical position-summary table was absent;
 it is not treated as a table of zeros. The Philadelphia and
@@ -89,7 +90,9 @@ San Francisco tables use additional RBI columns. Of 2,483
 current error plays, 2,466 were uniquely matched to printed
 ledger records by compatible game/date, inning, side and
 event notation. Four printed-only, five current-only records
-and 11 ambiguous keys remain; three ledger extraction warnings
+and 11 ambiguous keys remain, representing 12 current error plays
+and 12 printed ledger records. Thus $2,466+5+12=2,483$ current
+plays. Three ledger extraction warnings
 are documented in the audit.
 
 For a cell let \(T\) be the printed table value, \(L\) the
