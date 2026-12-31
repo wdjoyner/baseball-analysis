@@ -38,22 +38,22 @@ here. This is a targeted review rather than a claim of exhaustive
 coverage.
 
 \paragraph{Run expectancy and mathematical models.}
-Lindsey \cite{Lindsey1963} uses distributions of future runs in 24
+Lindsey \cite{Li63} uses distributions of future runs in 24
 base-out situations to study baseball strategy. Bukiet, Harold, and
-Palacios \cite{BukietHaroldPalacios1997} use Markov chains to compute
+Palacios \cite{BHP97} use Markov chains to compute
 run distributions and compare batting orders. The RE24 framework
-\cite{FanGraphsRE24} values a realized transition by its immediate
+\cite{FG-RE24} values a realized transition by its immediate
 runs and change in expectancy. Our use of these tools is established
 methodology. Chapter~\ref{ch:markov} instead emphasizes the distinction
 between the empirical state-visit expectancy and the expectancy of
 a fitted absorbing model, including the exact relationship between
 its initial value and the observed half-inning average. State
 aggregation and lumpability are classical Markov chain theory
-\cite{KemenySnell1976}, and provide a framework for considering richer
+\cite{KS76}, and provide a framework for considering richer
 state representations.
 
 \paragraph{Situational error risk.}
-Ruane \cite{Ruane2005} studies reaching on error in the 24 base-out
+Ruane \cite{Ru05} studies reaching on error in the 24 base-out
 states over 1960--2004, separating groundouts, flyouts and strikeouts.
 His expanded reach-on-error definition and out-type denominators
 differ from our official charged-error indicator over all analytical
@@ -64,26 +64,26 @@ clustered inference across seasons. The existence of situational
 variation itself is not a new discovery.
 
 \paragraph{Defensive skill and scoring.}
-Kalist and Spurr \cite{KalistSpurr2006} report associations of errors
+Kalist and Spurr \cite{KS06} report associations of errors
 with playing conditions and evidence of historical home-favoring
-scorer bias. Jensen, Shirley, and Wyner \cite{JensenShirleyWyner2009}
+scorer bias. Jensen, Shirley, and Wyner \cite{JSW09}
 use spatial data and hierarchical modeling to estimate fielding
 performance. Statcast measures such as Outs Above Average
-\cite{MLBOAA} also account for the difficulty of opportunities.
+\cite{MLB-OAA} also account for the difficulty of opportunities.
 Unlike those approaches, we study official scoring outcomes and do
 not estimate individual fielding talent or a counterfactual error cost.
-Kahan \cite{Kahan2025} studies changes in the relative importance of
+Kahan \cite{Ka25} studies changes in the relative importance of
 fielding and pitching in explaining team runs allowed. His historical
 team-level question differs from our conditional event-level question.
 
 \paragraph{Statistical methods.}
-Kitagawa's symmetric decomposition \cite{Kitagawa1955} separates
+Kitagawa's symmetric decomposition \cite{Ki55} separates
 differences in composition from differences in rates. Cameron and
-Miller \cite{CameronMiller2015} and MacKinnon, Nielsen, and Webb
-\cite{MacKinnonNielsenWebb2023} discuss cluster-robust inference and
+Miller \cite{CM15} and MacKinnon, Nielsen, and Webb
+\cite{MNW23} discuss cluster-robust inference and
 its limitations. We apply these established ideas to game-level
 ratio influences, schedule blocks and shared-franchise dependence.
-Holm's procedure \cite{Holm1979} adjusts the three primary tests.
+Holm's procedure \cite{Ho79} adjusts the three primary tests.
 We do not propose a new general-purpose estimator.
 
 \subsection{Main results}
@@ -275,7 +275,7 @@ such a reduction is developed next.
 \FloatBarrier
 \section{Reading an event file}
 Retrosheet event files describe games through comma-separated
-records \cite{Retrosheet}. The following is a brief reading guide:
+records \cite{RS}. The following is a brief reading guide:
 \begin{center}
 \begin{tabular}{lp{.72\linewidth}}
 \toprule
@@ -299,7 +299,7 @@ credits. A no-play record (\texttt{NP}), often accompanying a
 substitution, is not included in our analytical events. An event
 need not complete a plate appearance. For example, a stolen-base
 attempt or a foul-ball error may occur while the batter remains at
-the plate. Chadwick \cite{Chadwick} interprets the detailed
+the plate. Chadwick \cite{CW} interprets the detailed
 event notation; our independent Python state engine is checked
 against its output.
 
@@ -350,7 +350,7 @@ contains a validated state trace from Baltimore's 2023 home opener.
 \label{ch:defense}
 \section{Official errors and opportunities}
 Under official scoring, an error is a judgment about a misplay and
-ordinary effort \cite{MLBError,MLBOrdinaryEffort}. Errors are not
+ordinary effort \cite{MLB-E,MLB-OE}. Errors are not
 all failed attempts to make an out. Conversely, a player with
 excellent range may attempt difficult plays that other players
 never reach. Recorded errors alone therefore cannot identify
@@ -372,7 +372,7 @@ Thus this scoring convention is not the main source of the association.
 Table~\ref{tab:error-charges} distinguishes individual charges from
 error-containing events.
 
-Kalist and Spurr \cite{KalistSpurr2006} report associations of
+Kalist and Spurr \cite{KS06} report associations of
 errors with playing conditions and evidence of historical
 home-favoring scorer bias. That does not establish current scorer
 bias or its magnitude. A home-away difference could reflect many
@@ -395,10 +395,10 @@ DER. The numerator of the failure fraction is not the number of
 all error-containing events.
 
 Spatial fielding models such as Bayesball
-\cite{JensenShirleyWyner2009} and tracking measures such as Statcast
-Outs Above Average \cite{MLBOAA} estimate performance relative to
+\cite{JSW09} and tracking measures such as Statcast
+Outs Above Average \cite{MLB-OAA} estimate performance relative to
 opportunities. We do not calculate those metrics or attempt a tracking-based
-estimate. Kahan \cite{Kahan2025} examines changes
+estimate. Kahan \cite{Ka25} examines changes
 over time in the role of team fielding relative to pitching.
 Our counts are complementary to, rather than replacements for,
 those measures.
@@ -443,15 +443,15 @@ Research. SABR's November 22, 2013 calculation announcement assigns
 70\% of the index to DRS, UZR and RED as a group, and 30\%
 to DRA and Total Zone as a group. SABR's earlier 2013 results
 page instead groups Total Zone with DRS and UZR, and RED
-with DRA \cite{SABRSDIResults2013}. We report the dated
+with DRA \cite{SABR13b}. We report the dated
 calculation announcement, noting the discrepancy in the
 historical descriptions. Neither is a claim about current weights.
 \end{description}
 
 See SABR's descriptions of SDI and its historical components
-\cite{SABRSDI,SABRSDI2013}, Baseball-Reference's description
-of historical fielding estimates \cite{BRFielding}, and the
-Statcast glossary \cite{MLBOAA}. The measures above are
+\cite{SABR-SDI,SABR13a}, Baseball-Reference's description
+of historical fielding estimates \cite{BR-WAR}, and the
+Statcast glossary \cite{MLB-OAA}. The measures above are
 not interchangeable, and we do not compute them in this
 book. They give context for the simpler DER and error
 statistics which we can reproduce directly.
