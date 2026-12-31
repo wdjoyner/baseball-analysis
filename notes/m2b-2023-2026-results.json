@@ -1,0 +1,87 @@
+{
+  "source_commit": "57a68a9dc7d403deae9f8ceae91b460c0f1b1f36",
+  "workflow_run": 52974287810,
+  "artifact_id": 18332534654,
+  "seasons": [
+    {
+      "season": 2023,
+      "validation": "M1 detail and aggregate parity; game runs, errors, batting totals and actual club errors against game log",
+      "games": 2430,
+      "plays": 190414,
+      "error_plays": 2483,
+      "errors": 2517,
+      "runs_on_error_plays": 798,
+      "scoring_error_plays": 656,
+      "der": 0.69618105384005,
+      "reference_manifest_sha256": "7d6b1fc81ae432ab8f7f0afab7b4ffe9aa593ecf4300d5363fc77ccefee02719",
+      "gamelog_sha256": "2471889f98b7b0a6cebc28d9b47a84f30323dc041e4bb7150198321f6ef1f8d4",
+      "output_sha256": {
+        "league_statistics.csv": "f2baab3642e54f0f0b9a62c521aa296ccd9e3e2616112d7698d65f0d0f21ad8c",
+        "positions.csv": "bd57c2e230360207011a8d4aea18c0118686b48b8f3a8f4ee4f6e0add375e494",
+        "rankings.csv": "7b537937009408e80ce507339ab4b43eb92418d57c092aa95615c15b390dd04c",
+        "states.csv": "035b69fbcf365b635156808c19f005da1e82d95a3c7757e404580ad70b6659d5",
+        "summary.csv": "6b84e9d195c126d666a8bb15bc7e73faabc79b9d51cbc919a5255e95dcd507de"
+      }
+    },
+    {
+      "season": 2024,
+      "validation": "M1 detail and aggregate parity; game runs, errors, batting totals and actual club errors against game log",
+      "games": 2429,
+      "plays": 188937,
+      "error_plays": 2565,
+      "errors": 2594,
+      "runs_on_error_plays": 861,
+      "scoring_error_plays": 690,
+      "der": 0.7020277660917122,
+      "reference_manifest_sha256": "4f74a8011ae208e9f790fb06b4d08d520e783fa3742fa9d8bca056beb2897fc2",
+      "gamelog_sha256": "f1471f25e7fa307465accb5737d5107724a167423c94ee34fc9075d24d9c7dbc",
+      "output_sha256": {
+        "league_statistics.csv": "46a7c310e58ac69c813fde6f9a383fa4a4f5f4cbd4b593fc1c90aa45a20d7fd2",
+        "positions.csv": "17aaff993b490c94df4db9ff8ab52c47315c2933d623115727b8674aef33c004",
+        "rankings.csv": "83fdaf16a1b7c1889116c3ae1996259f177f851bd4114cc52156bd07491a0fbe",
+        "states.csv": "14fb201bd8a42b29f01dc43546355d88feaa6d3d7563ef3bf606028eeb49ec3a",
+        "summary.csv": "06365686b21d4a2ef7b2ea89221f7c581340bb57cd5fa84e0704316a6d90be32"
+      }
+    },
+    {
+      "season": 2025,
+      "validation": "M1 detail and aggregate parity; game runs, errors, batting totals and actual club errors against game log",
+      "games": 2430,
+      "plays": 189311,
+      "error_plays": 2422,
+      "errors": 2451,
+      "runs_on_error_plays": 813,
+      "scoring_error_plays": 670,
+      "der": 0.7028929636954846,
+      "reference_manifest_sha256": "78efa3c26857c6a00f615e23b80acf18fbaba747cbc214a22f59a2138cf96b47",
+      "gamelog_sha256": "2eaec33c33f1bcce7aabe9b753c8ea892c3e304f4dcab0c7535a482d8eabfb49",
+      "output_sha256": {
+        "league_statistics.csv": "dd0243b4daff151183605d9905e8fa05e2f720ddc7acbbe26c660f7e0fd25863",
+        "positions.csv": "6fc7ac86c5a3c729a8303375875bfa4c42aefe66667751ee4f0397b8438a25fe",
+        "rankings.csv": "35d7ab3e17cc5662d6373e00dbef585d4ad6ac6e65c4b966d31f88343d2b646e",
+        "states.csv": "5df002017b4418f7f9aaa0b6ff637560b9811922a9eac1d0fe92d6308d765be6",
+        "summary.csv": "ba8146fb4c536d99e0443d7df98f7e4d64f4851f355e22f4cb5fd8db163e05b9"
+      }
+    },
+    {
+      "season": 2026,
+      "validation": "M1 detail and aggregate parity; game runs, errors, batting totals and actual club errors against game log",
+      "games": 2429,
+      "plays": 190100,
+      "error_plays": 2466,
+      "errors": 2499,
+      "runs_on_error_plays": 833,
+      "scoring_error_plays": 673,
+      "der": 0.7039515106741997,
+      "reference_manifest_sha256": "f21e6dda094dcb5420d0a0b50526c46bf90e927859e28fb0fe574ef5fdd1d018",
+      "gamelog_sha256": "505a659a00898e05fae24e2540a4267fa583dca3c8affa46533cb8ee54cd4c71",
+      "output_sha256": {
+        "league_statistics.csv": "f56d7a1c75cd484e5c8d01cb6f1b0f93eee343e963f0ef1dc98436470ab498b1",
+        "positions.csv": "b290b1ba2d11e08cea38d60a975cf13903e16b497c2ca7b84f638633421afba0",
+        "rankings.csv": "bbe66a616c7f1ebddfd34b7477a562b67dd351b5372d07b12ad213910bfc49db",
+        "states.csv": "1a8677fbbbd6d963a72894e97e2b8856dbdf74246b0f0c57da0ed5271e2d6157",
+        "summary.csv": "83010744f7267697a13f49461f3f374770740eb124d1b930821c14e963cdb5d0"
+      }
+    }
+  ]
+}
