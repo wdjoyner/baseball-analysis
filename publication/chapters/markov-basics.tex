@@ -43,8 +43,10 @@ family \(P_{xt}\) satisfying
  \mathbb P(X_{n+1}=t\mid X_n=x)=P_{xt}
 \]
 whenever the conditioning event has positive probability.
-For a finite state space \(D\), the matrix \(P=(P_{xt})\)
-is called the transition matrix.
+We specify a row-stochastic kernel on all states, including
+states never visited under the chosen initial law. Such unused
+rows are not determined by that law. For a finite state space
+\(D\), the matrix \(P=(P_{xt})\) is called the transition matrix.
 \end{definition}
 
 Rows index current states and columns index successor states.
