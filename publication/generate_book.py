@@ -205,7 +205,7 @@ def build(m2,m4,out):
                         rf"\addlegendentry{{{label}}}"])
     emit("contact-plot.tex","\n".join(contact+[r"\end{axis}\end{tikzpicture}"])+"\n")
     dependence=[r"\begin{tikzpicture}",
-      r"\begin{axis}[width=.70\linewidth,height=5.6cm,ymin=-.5,ymax=2.5,ytick={0,1,2},yticklabels={Game,Schedule block,Shared franchise},xlabel={Risk difference (percentage points)},grid=major]"]
+      r"\begin{axis}[width=.70\linewidth,height=5.6cm,xtick distance=0.05,ymin=-.5,ymax=2.5,ytick={0,1,2},yticklabels={Game,Schedule block,Shared franchise},xlabel={Risk difference (percentage points)},grid=major]"]
     for i,r in enumerate(dep):
         x=100*float(r["difference"]);err=100*float(r["se"])*1.96
         dependence.append(rf"\addplot[only marks,mark=*,blue!70!black,error bars/.cd,x dir=both,x explicit] coordinates {{({x:.8f},{i}) +- ({err:.8f},0)}};")
