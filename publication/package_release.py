@@ -51,7 +51,8 @@ def package(root,m2,m4,out,revision):
             if p.is_file() and p.suffix in (".tex",".py",".json"):
                 z.write(p,p.relative_to(root))
         for name in ("notes/m4a-bibliography.tex","M5-PUBLICATION.md","RELEASE-NOTES.md",
-                     "CITATION.cff","M4D-MANUSCRIPT.md"):
+                     "CITATION.cff","M4D-MANUSCRIPT.md","M5A-FOUNDATIONS.md",
+                     "notes/m5b-revision-log.tex","notes/historical-reconciliation.tex"):
             z.write(root/name,name)
         z.writestr("RELEASE-PROVENANCE.json",json.dumps(meta,indent=2)+"\n")
         z.writestr("RETROSHEET-NOTICE.txt",NOTICE)
