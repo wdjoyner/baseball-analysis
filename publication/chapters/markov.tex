@@ -16,6 +16,40 @@ of baseball have a long history \cite{BukietHaroldPalacios1997}.
 We use the validated event data to build two distinct estimates
 of future runs and investigate their relationship.
 
+\section{Legal and observed state graphs}
+
+The first edition defined the \emph{baseball states graph}
+on the 24 base-out states: an ordered pair of states is an
+edge if a legal at-bat can produce that transition, with
+half-inning resets represented by edges to the next initial
+state. This is a feasibility graph, not an empirical transition
+matrix. The definition requires specifying the rules, event
+unit and reset convention; extra-inning initial runners
+and game termination need explicit treatment. The historical
+edition reports 182 edges under its construction
+\cite{Joyner2024}, but we do not assert that count for a
+new rule set or for the analytical-event graph below.
+The reset convention identifies a third-out transition with
+a new empty-base state in ordinary regulation play; for
+run expectancy this would incorrectly allow scoring in
+another half-inning. We therefore use a separate terminal
+vertex.
+
+The historical \emph{35\% Rule} concerned the frequency
+of empty-base plays resulting in an out. In the first
+edition's Baltimore 2023 table (Figure 2.13), the three
+listed frequencies of empty-base-to-next-out-or-reset
+transitions sum to \(15.7+12.8+9.70=38.2\%\) of all
+transitions, approximately, using the printed rounded
+values. That is a joint frequency with all transitions
+in the denominator, not the conditional probability of
+an out given empty bases and not necessarily the probability
+that the batter is retired. The new half-inning model
+distinguishes reset and termination, and makes both
+numerators and denominators explicit. We retain the
+historical observation without claiming that its numerical
+rule has been verified under the revised event definitions.
+
 \section{A directed graph of the half-inning}
 
 The vertex set is \(\mathcal S\cup\{\partial\}\), where
@@ -145,11 +179,11 @@ quantity, defined under baseball's scoring rules.
 \section{Fitting an absorbing Markov model}
 \label{sec:markov-fit}
 
-A Markov model supposes that the distribution of the next state,
-conditional on the current state, does not depend on the previous
-history. A time-homogeneous fitted model uses the same transition
-probabilities on every visit. We do not assume that this property
-holds literally for MLB games.
+We now fit a homogeneous absorbing Markov chain in the sense of
+Section~\ref{sec:markov-definition}. As Section~\ref{sec:lumpability}
+explains, projecting a more detailed model need not preserve its
+Markov property. We do not assume that the actual MLB event process
+is Markovian on these 24 states.
 
 Let \(n_{st}\) count transitions from \(s\) to \(t\), combining
 the two error labels. Let \(a_s\) be the total immediate runs
