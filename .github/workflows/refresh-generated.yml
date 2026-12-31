@@ -1,0 +1,47 @@
+name: Refresh committed LaTeX snapshot
+on:
+  push:
+    branches: [commit-generated-publication]
+    paths: ['.github/workflows/refresh-generated.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  refresh:
+    if: github.ref_type == 'branch' && github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate from pinned validated archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18334383545/zip > m2c.zip
+          gh api repos/$GITHUB_REPOSITORY/actions/artifacts/18339507488/zip > m4b.zip
+          printf '%s\n' '7a87b192786776d36ff83228557869f827970e79905236a36e6c1b9f96ad7617  m2c.zip' 'fc3158a9b5818dbc2ae42d179d62b81c59ae6da633f3d40c1a74c8f574453dcd  m4b.zip' | sha256sum -c -
+          unzip -q m2c.zip -d m2c
+          unzip -q m4b.zip -d m4b
+          if [ -d publication/generated ]; then
+            mv publication/generated "$RUNNER_TEMP/previous-generated"
+          fi
+          python publication/generate_book.py m2c m4b publication/generated
+          test -s publication/generated/macros.tex
+          test -s publication/generated/book/macros.tex
+          test "$(find publication/generated/teams -name '*.tex' | wc -l)" -eq 120
+          find publication/generated -type f | wc -l
+      - name: Commit generated files to review branch
+        run: |
+          git add -f -A publication/generated/
+          if git diff --cached --quiet; then
+            echo 'Snapshot already current.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Commit validated 2023–2026 generated LaTeX snapshot'
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
