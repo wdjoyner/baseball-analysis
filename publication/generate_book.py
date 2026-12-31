@@ -166,6 +166,23 @@ def build(m2,m4,out):
              for metric in ("errors","error_play_rate","der")]] for y in years)))
     emit("trace.tex",table("rrrllrr",["Event","Inning","Bat","Before","After","Runs","E"],
        ([r["event"],r["inning"],r["bat"],state(r["s"]),state(r["t"]),r["runs"],r["errors"]] for r in trace)))
+    navigation=[]
+    catalog=[]
+    for y in years:
+        clubs=sorted(k[1] for k in srows if k[0]==y and k[2]=="all")
+        require(len(clubs)==30,"Incomplete team navigation")
+        navigation.append(rf"\subsection*{{{y}}}")
+        navigation.append(r"\begin{center}")
+        navigation.append(table("llllll",["","","","","",""],
+            ([rf"\hyperlink{{team-{y}-{c}}}{{{c}}}" for c in clubs[i:i+6]]
+             for i in range(0,30,6))))
+        navigation.append(r"\end{center}")
+        for c in clubs:
+            require((out/"teams"/f"{y}-{c}.tex").exists(),"Missing team fragment")
+            catalog.extend([rf"\hypertarget{{team-{y}-{c}}}{{}}",
+                            rf"\input{{generated/teams/{y}-{c}.tex}}"])
+    emit("navigation.tex","\n".join(navigation)+"\n")
+    emit("catalog.tex","\n".join(catalog)+"\n")
     # Preserve M3 as its own standalone source; create a book-specific copy
     # with the extended discussion inserted before the scoring section.
     body=(Path(__file__).parent/"statistics-body.tex").read_text(encoding="utf-8")
