@@ -255,7 +255,7 @@ def generate(database,comparisons,output):
                     r"\end{center}\clearpage"]
                 emit(f"teams/{y}-{c}.tex","\n".join(parts)+"\n")
         emit("team-index.tex","\n".join(index))
-        emit("team-sample.tex",r"\input{generated/teams/"+years[-1]+"-BAL.tex}\n")
+        emit("team-sample.tex",r"\input{generated/teams/"+years[-1]+"-BAL.tex}"+"\n")
         info=dict(years=years,database_manifest_sha256=sha(database/"manifest.json"),
                   comparative_manifest_sha256=sha(comparisons/"manifest.json"),
                   team_fragments=30*len(years),
