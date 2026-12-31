@@ -1,0 +1,47 @@
+% Proposed insert for M4d; not yet included in statistics-body.tex.
+\section{Relationship to earlier work}
+\label{sec:prior-fielding-research}
+
+The study of situational error rates has a substantial history.
+Ruane \cite{Ruane2005} examined the 24 base-out configurations using
+Retrosheet data from 1960--2004, distinguishing groundouts, flyouts and
+strikeouts. His definition of reaching on error included certain
+outcomes that are not charged as official fielding errors. His results
+established that both the mixture of batting outcomes and their error
+rates depend on game situation. Our event-based definition and
+denominators differ, so the rates in this chapter should not be
+interpreted as a direct historical comparison with his tables.
+
+Our aim is to revisit these established observations using the recent
+regular seasons \StudyYears. We count plays containing officially
+charged errors, estimate state-specific probabilities, and examine
+season differences using common exposure weights and game-clustered
+covariance. The inference uses standard clustered-estimation principles
+\cite{CameronMiller2015,MacKinnonNielsenWebb2023} and the multiplicity
+adjustment of Holm \cite{Holm1979}.
+
+An official error reflects a scoring judgment, not simply a failed
+defensive opportunity \cite{MLBError,MLBOrdinaryEffort}. Kalist and
+Spurr \cite{KalistSpurr2006} found evidence of historical scorer bias
+and associations with playing conditions. Spatial hierarchical
+fielding models, such as Bayesball \cite{JensenShirleyWyner2009}, and
+modern tracking-based measures, such as Outs Above Average
+\cite{MLBOAA}, address the different question of fielding performance
+relative to opportunities. Kahan \cite{Kahan2025} studies the changing
+importance of team fielding in the long-run relationship between
+pitching, fielding and runs allowed. Our error probabilities are
+therefore not direct estimates of defensive talent.
+
+The state space also connects this chapter with Markov models of
+baseball \cite{BukietHaroldPalacios1997} and run expectancy
+\cite{FanGraphsRE24}. If \(R(s)\) is expected future runs in the
+half-inning starting at state \(s\), a realized transition from
+\(s\) to \(t\) scoring \(r\) runs has run-expectancy change
+\[
+     r+R(t)-R(s),
+\]
+where the completed half-inning has expectancy zero.
+This differs from the immediate scoring probability examined here.
+In particular, an error can increase future scoring opportunities
+without producing an immediate run. Neither quantity by itself
+identifies the causal effect of the error.
