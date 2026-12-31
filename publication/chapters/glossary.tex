@@ -1,0 +1,330 @@
+\chapter{Glossary}
+\label{app:notation}
+
+This reference collects the notation and technical terms used throughout
+the book. The notation in Section~\ref{sec:notation} provides a compact
+index, while the chapters develop the definitions and their applications.
+
+\section{Mathematical notation}
+The entries below identify the principal symbols and distinguish their
+uses when notation is local to a chapter.
+
+\begin{description}
+\item[\(S,s\)] The random variable \(S\) denotes the pre-play base-out
+configuration, and \(s=(o,b_1,b_2,b_3)\) is one of its values.
+Here \(o\) counts outs and \(b_j\) indicates whether base \(j\) is occupied.
+The error-risk calculations condition on the pre-play state
+(Chapter~\ref{ch:error-statistics}).
+
+\item[\(\mathcal S\)] The set \(\{0,1,2\}\times\{0,1\}^3\) of 24
+nonterminal base-out states. The index \(8o+b_1+2b_2+4b_3\)
+ranges from 0 to 23 and provides an unambiguous software ordering
+(Chapter~\ref{ch:states}).
+
+\item[\(\partial\)] The terminal state representing a completed
+half-inning, with index 24 in the software. It is absorbing in the
+fitted chain, and \(R(\partial)=M(\partial)=0\). It is not the initial
+state of the following half-inning (Chapter~\ref{ch:markov}).
+
+\item[\(\mathcal E\)] The event that an analytical play contains at
+least one officially charged error. Multiple charges on the same play
+still count as one error play. Its complement is \(\mathcal E^c\)
+(Chapter~\ref{ch:error-statistics}).
+
+\item[\(\mathcal R\)] The event that at least one run scores during
+an analytical play. This binary event differs from the number of runs
+on the play. We compare scoring probabilities conditional on error
+status and base-out state (Chapter~\ref{ch:error-statistics}).
+
+\item[\(N_s,E_s\)] The number of analytical events starting in state
+\(s\), and the number of those events containing at least one error.
+Their game-level counterparts are \(N_{gs},E_{gs}\). Summing over
+states gives total exposure \(N\) and total error plays \(E\)
+(Chapter~\ref{ch:error-statistics}).
+
+\item[\(p_s,\widehat p_s\)] The conditional probability
+\(p_s=\Pr(\mathcal E\mid S=s)\) and its empirical estimate
+\(\widehat p_s=E_s/N_s\), defined when \(N_s>0\).
+The estimate distinguishes conditional risk from the frequency of
+the state among error plays (Chapter~\ref{ch:error-statistics}).
+
+\item[\(u_g\)] A game influence contribution to a ratio estimate.
+For state risks, its components are
+\[
+ u_{gs}=(E_{gs}-\widehat p_sN_{gs})/N_s.
+\]
+For a scalar ratio \(\widehat r=\sum_g a_g/\sum_g b_g\),
+the contribution is \((a_g-\widehat r b_g)/\sum_h b_h\).
+These contributions sum to zero and form the basis of the
+covariance calculations (Chapter~\ref{ch:error-statistics}).
+
+\item[\(\widehat V\)] The estimated covariance of a vector of
+ratio estimates. With \(G\) games the game-cluster estimator is
+\[
+ \widehat V=\frac{G}{G-1}\sum_{g=1}^G u_gu_g^\top.
+\]
+For a contrast matrix \(C\), the corresponding estimate is
+\(\widehat V_d=C\widehat VC^\top\). Alternative dependence
+specifications are considered in Section~\ref{sec:dependence}.
+
+\item[\(P\)] In the fitted half-inning model, \(P\) is the
+\(24\times24\) transient transition matrix with
+\(P_{st}=n_{st}/n_s\). Its row sums are at most one because some
+transitions end at \(\partial\). In general Markov definitions,
+\(P\) can instead denote the complete stochastic matrix
+(Section~\ref{sec:markov-fit}).
+
+\item[\(R(s)\)] The observed mean future runs from visits to state
+\(s\), including runs on the current play. Multiple visits to the
+same state count separately. Our primary sample is completed
+regulation half-innings, and no Markov assumption is needed
+(Chapter~\ref{ch:markov}).
+
+\item[\(M(s)\)] The fitted Markov model's expected future runs
+from state \(s\). The vector \(M\) solves
+\[
+ M=b+PM,\qquad M=(I-P)^{-1}b.
+\]
+Its initial value equals observed runs per completed half-inning
+by Proposition~\ref{prop:flow}, even when individual state
+expectancies differ from \(R(s)\).
+
+\item[\(b\)] The mean immediate reward vector, with entry
+\(b_s=a_s/n_s\). Here \(a_s\) is the total runs on transitions
+starting at \(s\), and \(n_s\) is the number of such transitions.
+The reward excludes subsequent plays (Section~\ref{sec:markov-fit}).
+
+\item[\(d\)] In the Wald test, \(d=C\widehat p\) is a vector of
+estimated contrasts. In the run-expectancy analysis,
+\(d=b+PR-R\) is the empirical Bellman residual. The latter satisfies
+\((I-P)(M-R)=d\) (Section~\ref{sec:markov-limit}).
+
+\item[\(E\)] In the probability calculations, \(E=\sum_s E_s\)
+counts error-containing events. In the team tables, \(E\) counts
+individual charged errors, so two errors on one play contribute
+two to that total but only one to EP (Chapter~\ref{ch:teams}).
+
+\item[\(H\)] In the DER formula, \(H\) is the number of hits
+allowed. In Proposition~\ref{prop:flow}, \(H\) is the number of
+completed half-innings. The surrounding formulas distinguish the
+two meanings.
+
+\item[\(w\)] A vector \(w\) can give weights for a linear contrast.
+The \(w_s\) used in direct standardization are pooled exposure
+shares, while event-type shares and \(w_{ste}=n_{ste}/n_s\)
+are proportions in their respective decompositions. The subscripts
+specify the population being weighted.
+
+\item[\(x,\widetilde x,\pi\)] The eight-coordinate state \(x\)
+records outs, occupied bases, inning, scores and batting side.
+The ten-coordinate state \(\widetilde x\) adds balls and strikes.
+Projection \(\pi\) retains only the four base-out coordinates
+(Chapter~\ref{ch:states}).
+\end{description}
+
+\section{Technical terminology}
+These definitions summarize the baseball, statistical, and graph-theoretic
+concepts in alphabetical order. Chapter and section pointers lead to
+the fuller mathematical treatment.
+
+\begin{description}
+\item[Absorbing Markov chain.] A finite Markov chain with at least one
+absorbing state and a positive-probability path to absorption from
+each other state. In the fitted half-inning model the third out is
+absorbing. This ensures \(P^k\to0\) for its transient submatrix and
+makes the fundamental matrix finite (Section~\ref{sec:markov-fit}).
+
+\item[Actual-club view.] A grouping of plays by the team actually
+fielding, irrespective of location or home designation. Home and
+away splits partition the same club's defensive events.
+This is the basis of league-wide club rankings
+(Chapter~\ref{ch:teams}).
+
+\item[Analytical event.] A play emitted by Chadwick from a non-NP
+Retrosheet play record. It need not complete a plate appearance:
+steals, pickoffs and foul errors can be separate events. Excluding
+NP avoids counting administrative substitution markers
+(Chapter~\ref{ch:states}).
+
+\item[Bellman residual.] The difference between immediate expected
+reward plus the expected successor potential and the present
+potential. For observed run expectancy it is \(d=b+PR-R\).
+For the fitted potential the residual vanishes by construction
+(Section~\ref{sec:markov-limit}).
+
+\item[Chadwick.] A suite of open-source tools for extracting structured
+play and game data from Retrosheet event files. The Python parser
+is compared with its state and event outputs. Both read the same
+underlying records, so parity tests check parsing rather than
+independent official scoring (Chapter~\ref{ch:methods}).
+
+\item[Cluster-robust covariance.] A covariance estimator that permits
+within-cluster dependence under appropriate assumptions about
+independence across clusters. We cluster primarily by game, then
+consider schedule blocks and shared franchises as sensitivity
+checks. The latter estimate uses inclusion--exclusion rather than
+disjoint clusters (Section~\ref{sec:dependence}).
+
+\item[Conservation of Runners Law.] Before a reset and under the
+accounting assumptions of Chapter~\ref{ch:states}, the number of
+starting runners plus a completed batter event equals the number
+remaining on base plus outs and runs recorded. Newly placed or
+abandoned runners require separate handling.
+
+\item[Contact event.] A completed batter event with Chadwick primary
+event code 2 or 18--23. It includes generic outs, primary
+reach-on-error plays, fielder's choices and hits, including home
+runs and foul outs. It is not the conventional balls-in-play
+denominator (Section~\ref{sec:composition}).
+
+\item[Defensive efficiency ratio (DER).] An operational measure of
+converting opposing offensive opportunities into outs, defined by
+\[
+ \mathrm{DER}=1-
+ \frac{H+\mathrm{ROE}-\mathrm{HR}}
+ {\mathrm{PA}-\mathrm{BB}-\mathrm{SO}-\mathrm{HBP}-\mathrm{HR}}.
+\]
+Walks include intentional walks. ROE counts primary reach-on-error
+events, and catcher's interference enters PA but not ROE.
+Provider conventions can differ (Section~\ref{sec:der}).
+
+\item[Designated-home-game view.] A grouping of games in which a
+named club is designated home. The visiting column pools all
+opposing defenses in those games, not the named club's away
+defense (Chapter~\ref{ch:teams}).
+
+\item[Direct standardization.] Reweighting state-specific risks to a
+fixed reference distribution, for example
+\(\widehat p_y^*=\sum_s w_s\widehat p_{ys}\).
+It removes differences attributable solely to the chosen state
+mix, but does not adjust for unmeasured factors
+(Section~\ref{sec:season-comparison}).
+
+\item[Error play (EP).] An analytical event containing one or more
+officially charged errors, including interference when charged as
+an error. A two-error play contributes one to EP and two individual
+position credits. Dividing EP by event exposure gives crude
+error-play risk (Chapter~\ref{ch:teams}).
+
+\item[Exposure.] The number of analytical events in the specified
+state or population. It is not necessarily the number of defensive
+opportunities. The empty-base to lone-first exposure ratio is
+\ExposureRatio\ in the pooled data (Chapter~\ref{ch:error-statistics}).
+
+\item[Flow conservation.] Every observed visit to a nonterminal state
+either starts a half-inning or follows a transition from another
+nonterminal state. In matrix form,
+\[
+ n^\top(I-P)=He_{s_0}^\top.
+\]
+This implies the exact initial-expectancy identity in
+Proposition~\ref{prop:flow}. A revisit to \(s_0\) is not a new
+half-inning (Section~\ref{sec:flow}).
+
+\item[Fundamental matrix.] The inverse of \(I-P\) for the transient
+submatrix of a finite absorbing chain. It equals the convergent
+series \(I+P+P^2+\cdots\), and its \((s,t)\) entry counts expected
+visits to \(t\) starting from \(s\), including the initial visit.
+Multiplication by \(b\) yields \(M\) (Section~\ref{sec:markov-fit}).
+
+\item[Game state and projection.] A game state is a chosen encoding
+of the circumstances of play. The eight-coordinate version and its
+count-extended version both omit player identity. Reducing either
+to the base-out state discards information and need not preserve
+the Markov property (Chapter~\ref{ch:states}).
+
+\item[Holm's step-down procedure.] A multiplicity adjustment
+controlling the familywise error rate given valid individual tests.
+Order the \(m\) raw \(p\)-values and multiply the \(k\)-th by
+\(m-k+1\), enforcing monotonicity by running maxima and capping
+at one. We apply it to three primary Wald tests
+(Section~\ref{sec:season-comparison}).
+
+\item[Infinity play.] A play leaving the chosen state unchanged.
+Its graph edge is a self-loop. A foul error can be an infinity
+play for the eight-coordinate state but change the extended
+ball-strike count (Chapter~\ref{ch:states}).
+
+\item[Kitagawa decomposition.] An exact symmetric accounting
+identity separating a rate difference into event-composition and
+within-type terms. Where only one population has exposure,
+an additional exclusive-support contribution is required. It is
+descriptive, not an estimate of a causal effect
+(Section~\ref{sec:composition}).
+
+\item[Labeled directed multigraph.] A directed graph allowing
+self-loops and more than one edge with the same ordered endpoints.
+In our observed graph, a triple \((s,t,e)\) distinguishes error
+and non-error edges, with counts and run totals attached.
+A clean single and reach on error can thus have the same endpoints
+but different labels (Chapter~\ref{ch:markov}).
+
+\item[Mantel--Haenszel risk ratio.] A stratified weighted summary
+comparing two populations. For jointly supported strata with
+empty-base counts \((n,e)\) and lone-first counts \((m,f)\),
+\[
+ \widehat{\mathrm{RR}}_{\mathrm{MH}}=
+ \frac{\sum fn/(n+m)}{\sum em/(n+m)}.
+\]
+The pooled stratified value is \MHratio, compared with the crude
+\FirstRiskRatio. This is not a causal adjustment or fitted
+regression (Section~\ref{sec:composition}).
+
+\item[Markov chain.] A discrete-time process whose next-state
+conditional distribution given the full history depends only on
+the present state. Time homogeneity additionally requires a fixed
+transition kernel. The actual baseball process is not assumed to
+satisfy either condition on the 24-state space
+(Section~\ref{sec:markov-definition}).
+
+\item[Ordinary effort.] The official scoring standard compares a
+fielder's play with the effort expected of an average fielder at
+the position in the circumstances. Its application requires
+judgment. Error counts therefore do not exhaust fielding talent
+(Chapter~\ref{ch:defense}).
+
+\item[Percentage points (pp).] The arithmetic difference between
+two percentages, not a relative percentage change. For example,
+the difference between \FirstRisk\ and \EmptyRisk\ is
+\FirstRiskDifference\ pp (Chapter~\ref{ch:error-statistics}).
+
+\item[Primary reach-on-error event (ROE).] An event with primary
+Chadwick code 18. It excludes errors subsequent to another
+primary outcome, such as a throw following a hit, and non-batter
+foul errors. ROE enters DER, whereas EP counts all events
+containing errors (Section~\ref{sec:der}).
+
+\item[RE24.] The realized run-expectancy value of a transition,
+\(r+R(t)-R(s)\), where \(r\) counts immediate runs. It telescopes
+across a completed half-inning to total runs minus \(R(s_0)\).
+It values the realized outcome, not the unobserved error-free
+counterfactual (Chapter~\ref{ch:markov}).
+
+\item[Run expectancy.] The expected number of runs remaining through
+the end of a half-inning, including the current event. Our observed
+version averages realized future runs over eligible state visits.
+The fitted Markov version instead uses the estimated kernel and
+reward vector (Chapter~\ref{ch:markov}).
+
+\item[Strong lumpability.] The condition under which projecting
+a homogeneous chain yields the same homogeneous reduced kernel
+for every initial law. Detailed states in each block must assign
+equal total probability to every destination block. The result
+requires a common time index (Proposition~\ref{prop:lumpability}).
+
+\item[Uniformity Hypothesis.] The exposure assertion that empty-base
+plays occur more than twice as often as plays with only first
+base occupied. The pooled ratio is \ExposureRatio. This is
+distinct from equality of conditional error probabilities across
+the 24 states (Chapter~\ref{ch:error-statistics}).
+
+\item[Wald statistic.] For a full-row-rank contrast matrix \(C\)
+testing \(Cp=0\), the quadratic form is
+\[
+ W=d^\top\widehat V_d^{-1}d,\qquad d=C\widehat p.
+\]
+Under the null and suitable asymptotic conditions it has a
+chi-square reference law with \(\operatorname{rank}(C)\) degrees
+of freedom. Its value is invariant under an invertible change of
+contrast basis (Chapter~\ref{ch:error-statistics}).
+\end{description}
