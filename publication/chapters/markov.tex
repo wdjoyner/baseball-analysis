@@ -1,4 +1,4 @@
-\chapter{Run Expectancy, Digraphs and Markov Chains}
+\chapter{Run expectancy, digraphs and Markov chains}
 \label{ch:markov}
 
 \section{Why immediate scoring is not enough}
@@ -88,14 +88,7 @@ half-inning, including runs on the current play.}
 \label{fig:re-heatmap}
 \end{figure}
 
-\begin{table}[htbp]
-\centering
-\input{generated/book/re.tex}
-\caption{The same 24 observed expectancy values, in tabular form.}
-\label{tab:re}
-\end{table}
-Figure~\ref{fig:re-heatmap} and Table~\ref{tab:re} show the
-observed surface. It is not a transition probability matrix:
+Figure~\ref{fig:re-heatmap} shows the observed surface. It is not a transition probability matrix:
 each cell contains a mean number of runs, which may exceed one.
 
 \section{Edge values and telescoping sums}
@@ -110,7 +103,7 @@ surface. It is measured from the offense's perspective.
 A leadoff reach-to-first play scoring no runs has value
 approximately \REFirstDelta\ runs: first base with no outs
 has expectancy \REFirst, whereas the empty zero-out state
-has expectancy \REInitial. Retiring the leadoff batter while
+has expectancy \REInitialRounded. Retiring the leadoff batter while
 leaving bases empty has value approximately \REOutDelta.
 A clean single and an error that produce the same state
 transition and runs have the same RE24 value. The measure
@@ -158,11 +151,13 @@ Let \(n_{st}\) count transitions from \(s\) to \(t\), combining
 the two error labels. Let \(a_s\) be the total immediate runs
 on edges starting at \(s\). For the transient states, set
 \[
- P_{st}=\frac{n_{st}}{n_s},\qquad
+ P_{st}=\frac{n_{st}}{n_s}\quad(s,t\in\mathcal S),\qquad
  b_s=\frac{a_s}{n_s},\qquad n_s=\sum_{t\in\mathcal S\cup\{\partial\}}n_{st}.
 \]
 The full fitted matrix, with terminal state absorbing, is
-row-stochastic (its rows sum to one); it need not be doubly
+row-stochastic, with terminal transition probability
+$n_{s\partial}/n_s$ from $s\in\mathcal S$; its rows sum to one,
+but it need not be doubly
 stochastic. Its transient submatrix \(P\) is substochastic.
 
 Every state appearing in our completed paths has a
@@ -171,7 +166,8 @@ remainder of any observed path through that state. The state
 set is finite, so there is a common finite length bound \(L\)
 and a positive lower bound \(\epsilon\) on absorption within
 \(L\) steps. The probability of surviving \(kL\) steps is
-at most \((1-\epsilon)^k\). Thus \(P^k\to0\), \(I-P\) is
+at most \((1-\epsilon)^k\). Row sums of powers of the transient
+matrix are non-increasing, so \(P^n\to0\) along all integers \(n\). Thus \(I-P\) is
 invertible, and the fundamental matrix is
 \[
  (I-P)^{-1}=I+P+P^2+\cdots.
@@ -235,8 +231,10 @@ of out-of-sample calibration.
 
 Let \(q_{ste}\) be the observed mean number of runs
 \emph{after} a transition with starting state \(s\), ending
-state \(t\), and error label \(e\). Let \(w_{ste}\) be its
-frequency among transitions starting at \(s\). Omitting
+state \(t\), and error label \(e\). Let \(n_{ste}\) count such transitions and
+\(w_{ste}=n_{ste}/n_s\) be their proportion among transitions
+starting at \(s\). For a supported terminal edge,
+\(q_{s\partial e}=R(\partial)=0\). Omitting
 zero-frequency terms, exact sample accounting gives
 \[
  R(s)=b_s+\sum_{t,e}w_{ste}q_{ste}.
@@ -259,19 +257,22 @@ of the full conditional distributions.
 
 \begin{table}[htbp]
 \centering
-\input{generated/book/markov-gap.tex}
-\caption{Fitted minus observed expectancy, in runs, pooled over
-the selected half-innings.}
+\input{generated/book/re-reference.tex}
+\caption{State visits, observed and fitted expectancy, and their
+difference in runs, pooled over the selected half-innings.}
 \label{tab:markov-gap}
 \end{table}
 
 The largest absolute observed/fitted gap is \REGap\ runs
 (Table~\ref{tab:markov-gap}); the largest absolute observed
-Bellman residual is \REResidual\ runs per event. An early
-implementation incorrectly imposed a zero residual on \(R\).
-The full-season checks exposed the mistake; the revised code
-verifies actual future-run suffix conservation and the fitted
-Bellman equation separately. Finite-sample variation,
+Bellman residual is \REResidual\ runs per event. All eight zero-out
+states have fitted expectancy below observed expectancy, with the
+largest gap at bases loaded. One possible explanation is selection
+of productive lineups or struggling pitchers among such visits;
+the data do not identify that mechanism. Imposing the fitted
+Bellman equation on observed state-visit means is a modeling
+pitfall: actual suffix conservation and the fitted equation
+are distinct checks. Finite-sample variation,
 heterogeneous games and the selected population can all
 contribute to the observed differences.
 
