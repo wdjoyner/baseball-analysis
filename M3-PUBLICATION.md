@@ -87,3 +87,36 @@ without overfull boxes or undefined references. The revised draft is
 Baltimore 2026 example; the complete team supplement is 126 pages.
 All 133 generated LaTeX fragments are traceable to the validated inputs.
 The revised rendered example and initial chapter pages were inspected.
+
+## Neon referee response (revision 2)
+
+The referee independently reports agreement of the printed league,
+state, exposure, test, and club-table values, and requests improvements
+in notation, statistical exposition, and layout. The chapter now:
+
+- defines the ratio influence vectors with unambiguous indices, explains
+  centering, uses a consistent transpose, gives the contrast covariance
+  and Wald formula, and proves invariance under a nonsingular change of
+  contrast basis;
+- states the three null hypotheses and their degrees of freedom explicitly,
+  distinguishes nominal asymptotic tails from literal calibration, explains
+  the other ratio-estimator intervals and zero-denominator behavior, and
+  clarifies the exploratory status of the analysis;
+- defines DER components, Retrosheet/Chadwick terminology, and the distinct
+  exposure and error-risk hypotheses, includes relevant baseball context,
+  and clarifies noncausal interpretation of scoring probabilities;
+- cites every numbered table and figure in the text, adds a float barrier,
+  pads heatmap headers, identifies out-count dots, clarifies the actual-club
+  appendix risk and Retrosheet team codes, and uses EP rather than E for
+  error plays in state tables.
+
+Two points were handled with additional precision. The maximum absolute
+crude-to-standardized difference is 0.0056295 percentage points (0.006
+when rounded to three decimal places), not 0.005. The generator computes
+this directly, as well as the pooled crude error-play scoring probability,
+empty-base exposure share and smallest season-state error count. The
+2,429-game seasons are explicitly reconciled with the independent
+Retrosheet game logs; no specific cancellation cause is asserted without
+separate verification. Exact numerical p-values remain in the tables
+as nominal reference probabilities, preserving the original results.
+No changes to M2 statistical computations or the historical PDF.
