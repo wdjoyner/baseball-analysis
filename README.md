@@ -8,6 +8,10 @@ event grammar, and is checked against the Chadwick tools for every play
 from 1990 to 2025 (regular season and postseason: 83,228 games, about 6.6 million plays).
 
 
+## Python workflow (draft)
+
+For the Sage-free 2023–2026 error-analysis workflow, see [REFRESH.md](REFRESH.md). The original SageMath workflow below remains available.
+
 ## Getting the data
 
 Retrosheet publishes each season's event files in the fall after the season
