@@ -107,7 +107,10 @@ def accumulate(events):
             raise ValueError(f"Duplicate event: {gid} {eid}")
         seen.add((gid,eid))
         pergame[gid][side+"_errors"]+=c["errors"]
-        pergame[gid][("home" if side=="visitor" else "visitor")+"_runs"]+=c["runs"]
+        batting_side="home" if side=="visitor" else "visitor"
+        pergame[gid][batting_side+"_runs"]+=c["runs"]
+        for m in ("pa","ab","hits","hr","bb","so","hbp","sh","sf","interference"):
+            pergame[gid][batting_side+"_"+m]+=c[m]
         if credits:
             errors[gid,eid]=(home,away,fielding,side,s,c["runs"],Counter(credits))
         for k in groups(home,fielding,side):
@@ -174,6 +177,17 @@ def validate(season, reference, gamelog, totals, states, positions, games,
             if not r:
                 continue
             gid=r[6]+r[0]+r[1]
+            # Retrosheet game-log batting fields 22–37 (visitor) and
+            # 50–65 (home), one-based. Walks include intentional walks.
+            for batting_side,offset in (("visitor",0),("home",28)):
+                indices={"ab":21,"hits":22,"hr":25,"sh":27,"sf":28,
+                         "hbp":29,"bb":30,"so":32,"interference":36}
+                ref={m:int(r[i+offset]) for m,i in indices.items()}
+                ref["pa"]=sum(ref[m] for m in ("ab","bb","hbp","sh","sf","interference"))
+                for m,v in ref.items():
+                    if pergame[gid][batting_side+"_"+m]!=v:
+                        raise ValueError(f"Game batting totals {gid} {batting_side} {m}: "
+                                         f"{pergame[gid][batting_side+'_'+m]} != {v}")
             for club,side,count in [(r[3],"visitor",int(r[45])),
                                     (r[6],"home",int(r[73]))]:
                 for k in groups(r[6],club,side):
@@ -247,7 +261,7 @@ def summarize(season,events,gamelog,reference,output):
         write_csv(dest/"rankings.csv",["season","metric","club","value","rank","good_direction_z"],rankings)
         write_csv(dest/"league_statistics.csv",["season","metric","clubs","mean","population_sd","min","max"],league_stats)
         lc=totals["league","MLB","all"]
-        info=dict(season=season,validation="M1 detail and aggregate parity; every game and actual club against game log",
+        info=dict(season=season,validation="M1 detail and aggregate parity; game runs, errors, batting totals and actual club errors against game log",
                   games=manifest["games"],plays=lc["plays"],error_plays=lc["error_plays"],
                   errors=lc["errors"],runs_on_error_plays=lc["runs_on_error_plays"],
                   scoring_error_plays=lc["scoring_error_plays"],der=der_parts(lc)[1],
