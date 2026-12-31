@@ -39,7 +39,14 @@ jobs:
           unzip -q m2c.zip -d m2c
           unzip -q m4b.zip -d m4b
       - name: Generate verified materials
-        run: python publication/generate_book.py m2c m4b publication/generated
+        run: |
+          if [ -d publication/generated ]; then
+            mv publication/generated "$RUNNER_TEMP/committed-generated"
+          fi
+          python publication/generate_book.py m2c m4b publication/generated
+          if [ -d "$RUNNER_TEMP/committed-generated" ]; then
+            diff -r "$RUNNER_TEMP/committed-generated" publication/generated
+          fi
       - name: Install TeX
         run: |
           sudo apt-get update -qq
