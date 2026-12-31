@@ -2,7 +2,7 @@
 \label{sec:lumpability}
 
 A large state space may be mathematically appropriate but
-statistically impractical. Let \(D\) be a finite detailed state
+statistically impractical. Let \(D\) be a finite or countable detailed state
 space and let \(T\) be a finite reduced state space. A surjection
 \(\pi:D\to T\) partitions \(D\) into nonempty blocks
 \(D_a=\pi^{-1}(\{a\})\). If \(X_n\) is a homogeneous Markov chain
@@ -129,9 +129,20 @@ expected immediate reward \(b_x\) at state \(x\), finite expected
 total reward, and the terminal state is a separate block. If \(b_x=\bar b_a\) for every \(x\in D_a\) as well as
 strong lumpability, then the expected total reward depends
 only on the reduced initial state: the reduced chain has
-the same expected reward at each step, and summing to
-absorption gives the same total expectation. This argument
-applies to nonnegative rewards (or integrable sums of absolute rewards). Equality of mean rewards alone need not
+the same expected reward at each step. More explicitly, use
+the transient submatrices \(P,Q\) and the restricted incidence
+matrix \(C\). Since \(PC=CQ\) and \(b=C\bar b\), induction gives
+\(P^nC=CQ^n\) for every \(n\geq0\). Hence
+\begin{equation}\label{eq:lumped-reward}
+ \sum_{n\geq0}P^nb
+ =\sum_{n\geq0}P^nC\bar b
+ =C\sum_{n\geq0}Q^n\bar b.
+\end{equation}
+The left side gives the expected total reward in the detailed
+model. The right side gives the reduced expectation copied
+to every state in each block. The identity holds for nonnegative
+rewards with finite expected total reward, or if the sum of
+absolute rewards is integrable. Equality of mean rewards alone need not
 preserve the distribution of total runs. To preserve that
 distribution, a sufficient stronger condition is equality
 of the joint laws of the next block and immediate reward
