@@ -1,0 +1,19 @@
+name: M2a.1 focused source audit
+on:
+  push:
+    branches: [m2a-1-reconciliation]
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect nonstandard source tables
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils
+          pdf=MLB-team-error-analysis-2023_2024-11-21.pdf
+          pdftotext -layout -f 919 -l 924 "$pdf" -
+          pdftotext -layout -f 1051 -l 1056 "$pdf" -
+          pdftotext -layout -f 635 -l 640 "$pdf" -
