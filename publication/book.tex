@@ -1,0 +1,77 @@
+\documentclass[11pt,oneside,openany]{book}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,graphicx,microtype}
+\usepackage{tikz,pgfplots,placeins}
+\usetikzlibrary{shapes.geometric,positioning,arrows.meta}
+\pgfplotsset{compat=1.18}
+\newtheorem{proposition}{Proposition}[chapter]
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={The Mathematics of Baseball Errors},pdfauthor={David Joyner}}
+\input{generated/macros.tex}
+\input{generated/book/macros.tex}
+\title{\Huge The Mathematics of Baseball Errors\\[8pt]
+\Large Statistical Analysis, Run Expectancy and State Transition Graphs\\[12pt]
+\large Second edition: MLB regular seasons \StudyYears}
+\author{David Joyner}
+\date{Draft 3: corrected and expanded version}
+\begin{document}
+\frontmatter
+\hypersetup{pageanchor=false}
+\maketitle
+\hypersetup{pageanchor=true}
+\chapter*{Preface to the second edition}
+This edition grows out of \emph{Error analysis for MLB teams, 2023},
+version November 21, 2024. The original book supplied a detailed
+error ledger and introduced game states; the new volume focuses on
+the mathematics that can be learned from those records. Four complete
+regular seasons are now analyzed using a validated, reproducible
+Python pipeline. The companion team supplement and machine-readable
+ledger replace the many pages of repeated game-by-game prose.
+
+The main text starts from baseball examples, introduces the
+necessary notation, and develops the statistical and graph-theoretic
+arguments. Readers interested principally in team comparisons may
+turn directly to Chapter~\ref{ch:teams}; readers interested in the
+mathematics may concentrate on Chapters~\ref{ch:error-statistics}
+and~\ref{ch:markov}. The appendices collect notation, event examples,
+and the reconciliation with the first edition.
+
+\paragraph{Acknowledgments and attribution.}
+The information used here was obtained free of charge from and is
+copyrighted by Retrosheet. Interested parties may contact Retrosheet
+at \url{https://www.retrosheet.org}. We thank the Retrosheet and
+Chadwick contributors. This edition was prepared with AI assistance. ChatGPT (OpenAI)
+assisted with programming, mathematical exposition and drafting
+under the author's direction. Neon and Claude (Fable) provided
+referee reports. AI review is not an independent certification
+of the results. The revision log in the repository documents these
+contributions. Final attribution is subject to editorial approval.
+
+\tableofcontents
+\mainmatter
+\input{chapters/foundations.tex}
+\input{generated/book/statistics.tex}
+\input{chapters/markov.tex}
+\input{chapters/teams-methods.tex}
+\appendix
+\input{chapters/appendices.tex}
+\backmatter
+\begin{thebibliography}{99}
+\input{../notes/m4a-bibliography.tex}
+\bibitem{Lindsey1963} G. R. Lindsey, An investigation of strategies
+in baseball, \emph{Operations Research} \textbf{11}(4) (1963), 477--501.
+\url{https://doi.org/10.1287/opre.11.4.477}.
+\bibitem{Kitagawa1955} E. M. Kitagawa, Components of a difference
+between two rates, \emph{Journal of the American Statistical
+Association} \textbf{50}(272) (1955), 1168--1194.
+\url{https://doi.org/10.1080/01621459.1955.10501299}.
+\bibitem{Joyner2024} D. Joyner, \emph{Error analysis for MLB teams,
+2023}, version 2024-11-21.
+\url{https://github.com/wdjoyner/baseball-analysis}.
+\bibitem{Retrosheet} Retrosheet, Event file documentation.
+\url{https://www.retrosheet.org/eventfile.htm}.
+\bibitem{Chadwick} Chadwick, Baseball data tools and event-field
+documentation. \url{https://chadwick.readthedocs.io/}.
+\end{thebibliography}
+\end{document}

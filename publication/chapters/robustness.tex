@@ -1,0 +1,213 @@
+\FloatBarrier
+\section{Contact events and the composition of plays}
+\label{sec:composition}
+
+The all-event denominator includes runner-only events. Ruane's
+situational comparisons \cite{Ruane2005} suggest examining a
+more restricted population. We call a completed batter event
+with Chadwick primary code 2 or 18--23 a \emph{contact event}.
+This includes generic outs, primary errors, fielder's choices and
+hits, including home runs and foul outs. It is not the conventional
+balls-in-play denominator that excludes home runs.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/contact.tex}
+\caption{Pooled error risk within the contact-event population,
+separating empty bases from any occupied bases at each out count.
+N denotes contact events.}
+\label{tab:contact}
+\end{table}
+Table~\ref{tab:contact} shows that the association persists at all
+three out counts, though the two-out difference is smaller.
+\begin{figure}[htbp]
+\centering
+\input{generated/book/contact-plot.tex}
+\caption{Contact-event error probabilities by number of outs and
+occupancy. The bars are descriptive rates, not adjusted estimates.}
+\label{fig:contact}
+\end{figure}
+Figure~\ref{fig:contact} presents the same comparison visually.
+We use any occupied base here to describe the broader occupancy
+pattern in the earlier literature, then return to the specific
+empty-versus-lone-first contrast for the decomposition.
+The modern out-type analogue in the companion data further
+restricts batter events to primary codes 2, 3 and 18, excluding
+sacrifice hits, and counts primary reach-on-error separately.
+It does not replicate Ruane's expanded historical coding.
+
+\subsection{An exact decomposition}
+
+The code permits six mutually exclusive
+types \(T\): ground contact, airborne contact, contact of unknown
+type, strikeout, other batter event, and non-batter event.
+The last category includes runner-only events and non-batter
+foul errors. The unknown-contact category is empty in all four
+seasons, leaving five observed types.
+For the sets of states \(A,B\subset\mathcal S\), write
+\[
+ \alpha_{Gt}=\widehat P(T=t\mid S\in G),\qquad
+ p_{Gt}=\widehat P(\mathcal E\mid S\in G,T=t),
+ \quad G\in\{A,B\}.
+\]
+Here \(A\) means empty bases and \(B\) a lone runner on first,
+pooling outs. The law of total probability gives
+\[
+ p_G=\sum_t\alpha_{Gt}p_{Gt}.
+\]
+A term with zero exposure contributes zero to this sum, without
+defining its conditional risk. On common support, simple algebra
+gives the symmetric rate decomposition of Kitagawa \cite{Kitagawa1955}
+\begin{align*}
+ \alpha_{Bt}p_{Bt}-\alpha_{At}p_{At}
+ &= (\alpha_{Bt}-\alpha_{At})\frac{p_{At}+p_{Bt}}{2}\\
+ &\quad+\frac{\alpha_{At}+\alpha_{Bt}}{2}(p_{Bt}-p_{At}).
+\end{align*}
+The first term is associated with different type shares; the
+second with different risks within types. Types supported in
+only one population contribute their observed weighted risk
+to a separate exclusive-support term. Summing gives an exact
+accounting decomposition of the empirical risk difference.
+
+\begin{table}[htbp]
+\centering\small
+\resizebox{\linewidth}{!}{\input{generated/book/type-counts.tex}}
+\caption{Pooled exposure N, error plays EP and risk by type for
+empty bases and a lone runner on first, pooling outs.}
+\label{tab:types}
+\end{table}
+
+Ordinary foul balls are recorded as pitches, not separate analytical
+events. Foul errors (FLE) are separate events \cite{Retrosheet}.
+All \EmptyNonbatterN\ empty-base non-batter events were foul errors,
+so their observed error risk is 100\% (Table~\ref{tab:types}).
+The unrestricted symmetric decomposition therefore produces large,
+opposing components (\CompositionPP\ and \WithinPP\ percentage
+points) driven by this logging asymmetry, not by comparable fielding
+opportunities.
+
+A more informative all-event accounting is to split the error numerator
+into non-batter and batter contributions while keeping the same full
+exposure denominator in each state:
+\begin{equation}\label{eq:numerator-split}
+ \underbrace{\SplitTotal}_{\text{total}}
+ \simeq\underbrace{\SplitRunner}_{\text{non-batter}}
+ +\underbrace{\SplitBatter}_{\text{batter}}
+ \qquad\text{(percentage points).}
+\end{equation}
+These are signed contributions to an observed risk difference, not
+causal fractions. Non-batter events include steals, pickoffs and other
+runner events as well as foul errors.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/decomposition.tex}
+\caption{Symmetric decomposition restricted to batter and contact
+events. Each row uses its own population denominator. Independently
+rounded components may differ from the displayed total.}
+\label{tab:composition}
+\end{table}
+
+When the denominator is restricted to batter events, the difference
+is \BatterDifference\ percentage points, of which \BatterComposition\
+is the composition term and \BatterWithin\ is the within-type term
+(Table~\ref{tab:composition}). Among contact events the corresponding
+figures are \ContactDifference, \ContactComposition\ and \ContactWithin.
+The within-type term is much larger than the composition term in both
+restricted populations. This suggests that differences in the broad
+event-type mixture account for little of the restricted contrast.
+The observed outcome can itself affect the type classification, so
+even this restricted decomposition does not identify causal effects
+or compare equally difficult fielding opportunities.
+
+\subsection{An alternative stratified comparison}
+
+For a stratum defined by season, outs and observed event type,
+let \(n,e\) count empty-base exposure and error events, and
+\(m,f\) count lone-first exposure and error events.
+On strata having positive exposure in both groups, the
+Mantel--Haenszel risk ratio is
+\[
+ \widehat{RR}_{MH}
+ =\frac{\sum f n/(n+m)}{\sum e m/(n+m)}.
+\]
+It is \MHratio\ in this study (\MHsupport\ supported strata).
+The \MHmissing\ omitted strata are all unknown-contact strata with
+zero exposure in both groups, not observed types with unequal support.
+The crude pooled ratio is
+\FirstRiskRatio. The stratified ratio is a different weighted
+summary, not a fraction of the risk difference explained by
+composition. Excluding the non-batter strata gives a ratio of
+\BatterMHratio\ (\BatterMHsupport\ supported strata), illustrating
+the influence of the logging asymmetry. Neither estimate is an
+adjustment for comparable fielding opportunities. No adjusted confidence interval or fitted binary
+regression model is reported here.
+
+\section{Sensitivity to dependence between games}
+\label{sec:dependence}
+
+The game-cluster covariance in the primary analysis permits
+dependence within games but not between games. Clustered-inference
+methods and their limitations are discussed in
+\cite{CameronMiller2015,MacKinnonNielsenWebb2023}. We investigate
+the central empty/first risk difference using alternative
+covariance specifications.
+
+Let \(u_g\) be the scalar game influence on the paired risk
+difference. In addition to the game covariance, group games
+by season, ordered home/away pair, park and consecutive dates.
+These schedule blocks approximate series; they are not official
+series identifiers. Sum influences within each block and apply
+the usual cluster-count correction.
+
+A further sensitivity estimate permits dependence whenever
+games share either franchise. Let \(U_c\) be the sum of game
+influences for games involving franchise \(c\), and \(U_{cd}\)
+the sum for the unordered franchise pair \(\{c,d\}\).
+The dyadic analogue of a multiway cluster covariance estimate uses
+inclusion--exclusion (see \cite{CameronMiller2015}):
+\[
+ \widehat V_{\mathrm{shared}}
+ =\sum_c U_c^2-\sum_{\{c,d\}} U_{cd}^2.
+\]
+Each pair of games sharing a franchise is counted once, rather
+than twice if both franchises agree. No small-cluster correction
+is applied. OAK and ATH are treated as one franchise for this
+diagnostic. The estimator need not be nonnegative; a negative
+value would not be clipped to create an interval.
+
+\begin{table}[htbp]
+\centering\small
+\input{generated/book/dependence.tex}
+\caption{Approximate normal intervals for the pooled difference
+in error probabilities between lone first and empty bases. Groups
+means games, schedule blocks or, in the dyadic row, distinct franchises
+rather than disjoint clusters.}
+\label{tab:dependence}
+\end{table}
+\begin{figure}[htbp]
+\centering
+\input{generated/book/dependence-plot.tex}
+\caption{The same pooled point estimate with three approximate
+covariance-based intervals.}
+\label{fig:dependence}
+\end{figure}
+The positive difference persists in the three specifications
+(Table~\ref{tab:dependence} and Figure~\ref{fig:dependence}). The game
+and schedule-block standard errors are \GameSEpp\ and \BlockSEpp\
+percentage points, respectively. Their near equality is specific
+to this contrast and covariance calculation; it does not prove
+that game-to-game autocorrelation is negligible. Omitting each franchise in turn
+gives differences ranging from \LeaveLow\ to \LeaveHigh\
+percentage points. These are influence diagnostics, not proof
+of independence or a definitive small-sample inference with
+only 30 franchises. The shared-franchise standard error is \SERatio\ times the game-based
+standard error for this contrast. Other intervals and tests in this
+chapter rely on game clustering and may also be sensitive to dependence
+between games. The factor for this scalar contrast cannot be assumed to
+apply to other estimands or to the joint Wald covariance matrix. The
+high-dimensional interaction test was not repeated under the shared-franchise
+covariance.
+The original Holm adjustment \cite{Holm1979} applies only to
+the three primary tests, not to these descriptive comparisons.
+\FloatBarrier

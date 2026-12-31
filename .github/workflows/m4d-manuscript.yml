@@ -1,0 +1,78 @@
+name: M4d manuscript build
+on:
+  push:
+    branches: [m4d-manuscript]
+  pull_request:
+    paths:
+      - 'publication/**'
+      - 'notes/m4a-bibliography.tex'
+      - .github/workflows/m4d-manuscript.yml
+  workflow_dispatch:
+    inputs:
+      m2c_run:
+        description: Validated M2c workflow run
+        default: '52976103224'
+        type: string
+      m4b_run:
+        description: Validated M4b workflow run
+        default: '52988613504'
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  manuscript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regression tests
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Download M2c
+        uses: actions/download-artifact@v4
+        with:
+          name: m2c-comparative-analysis
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.m2c_run || '52976103224' }}
+          path: m2c
+      - name: Download M4b
+        uses: actions/download-artifact@v4
+        with:
+          name: m4b-robustness-re24
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.m4b_run || '52988613504' }}
+          path: m4b
+      - name: Generate all publication materials
+        run: python publication/generate_book.py m2c m4b publication/generated
+      - name: Install TeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends texlive-latex-recommended texlive-latex-extra texlive-pictures lmodern poppler-utils
+      - name: Compile and check
+        working-directory: publication
+        run: |
+          failed=0
+          for name in book book-team-supplement statistics-chapter team-tables; do
+            for pass in 1 2 3; do
+              pdflatex -interaction=nonstopmode -halt-on-error -file-line-error "$name.tex" > "$name-pass-$pass.txt" || { tail -100 "$name-pass-$pass.txt"; exit 1; }
+            done
+            pdfinfo "$name.pdf"
+            if grep -B 4 -A 5 -E 'Overfull \\hbox|Overfull \\vbox|undefined references|undefined citations|Citation .* undefined|Undefined control sequence|destination with the same identifier' "$name.log"; then
+              failed=1
+            fi
+          done
+          exit "$failed"
+      - name: Preserve manuscript and source
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4d-manuscript
+          path: |
+            publication/
+            notes/m4a-bibliography.tex
+            notes/m4c-markov-note.tex
+            M4C-BOOK-DESIGN.md
+          if-no-files-found: error
