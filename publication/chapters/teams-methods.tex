@@ -145,7 +145,7 @@ single season after downloading and unpacking its regular-season
 event and game-log ZIP archives and installing Chadwick.
 Paths and filename case must match the local files.
 
-\begin{quote}\small
+{\small
 \begin{verbatim}
 python3 tests/check_against_chadwick.py 2026 data/2026/events
 python3 export_errors.py 2026 data/2026/events results/2026 \
@@ -159,7 +159,7 @@ python3 robustness_stats.py extract 2026 data/2026/events \
     data/2026/gamelogs/GL2026.TXT results/2026 \
     statistics/2026 robustness-input/2026
 \end{verbatim}
-\end{quote}
+}
 
 Repeat for the other seasons, then combine the season tables,
 analyze the game clusters and calculate the robustness results
@@ -173,7 +173,7 @@ manifests and source hashes.
 After retrieving successful M2c and M4b artifacts, unpack
 them into separate directories (here named \texttt{m2c} and
 \texttt{m4b}). From the repository root:
-\begin{quote}\small
+{\small
 \begin{verbatim}
 python3 publication/generate_book.py m2c m4b publication/generated
 cd publication
@@ -182,7 +182,7 @@ pdflatex -interaction=nonstopmode -halt-on-error book.tex
 pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 \end{verbatim}
-\end{quote}
+}
 The book generator verifies the two input databases match,
 checks manifests and data hashes, and independently checks
 the completed-half-inning counts and arrival examples.
