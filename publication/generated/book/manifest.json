@@ -1,0 +1,197 @@
+{
+  "m2_database_sha256": "a9494b8acd4b0cfa403814aba21851e69abc3ae2abb1cd90b724fa41ec3b314d",
+  "m2_comparisons_sha256": "5400e1b56ccb1982b80740f9377e0e28a53597709cad563a1fef7edf5dcf3032",
+  "m4_robustness_sha256": "b322a1693dabbda9ad733e7ca6c120fb406a6bd0d62ea5eda0ce3b356c0014c8",
+  "audit": {
+    "all": 758762,
+    "all_errors": 9936,
+    "halves": 170137,
+    "eligible": 747067,
+    "runs": 84102,
+    "errors": 9729
+  },
+  "arrival": {
+    "0": {
+      "n": 40490,
+      "r": 35836
+    },
+    "1": {
+      "n": 1112,
+      "r": 1089
+    }
+  },
+  "logging_diagnostic": {
+    "empty_nonbatter_foul_errors": 65,
+    "batter_mh_ratio": 1.586939529058482,
+    "supported_strata": 48
+  },
+  "club_spread_display": [
+    [
+      "2023",
+      "0.893",
+      "1.797",
+      "-0.209"
+    ],
+    [
+      "2024",
+      "0.939",
+      "1.813",
+      "0.047"
+    ],
+    [
+      "2025",
+      "0.813",
+      "1.771",
+      "-0.500"
+    ],
+    [
+      "2026",
+      "0.975",
+      "1.655",
+      "-0.213"
+    ]
+  ],
+  "referee_diagnostics": {
+    "counts": {
+      "ground": [
+        [
+          118353,
+          2946
+        ],
+        [
+          40099,
+          1432
+        ]
+      ],
+      "air": [
+        [
+          161933,
+          562
+        ],
+        [
+          54017,
+          341
+        ]
+      ],
+      "strikeout": [
+        [
+          95932,
+          10
+        ],
+        [
+          28146,
+          48
+        ]
+      ],
+      "other_batter": [
+        [
+          37855,
+          145
+        ],
+        [
+          11595,
+          107
+        ]
+      ],
+      "runner_only": [
+        [
+          65,
+          65
+        ],
+        [
+          16329,
+          877
+        ]
+      ]
+    },
+    "split": [
+      0.005682473265287674,
+      0.003992537144450807
+    ],
+    "batter": [
+      0.005557164288527958,
+      0.00042662075996575217,
+      0.0051305435285622075
+    ],
+    "contact": [
+      0.006322667227276294,
+      9.659206677760647e-05,
+      0.006226075160498687
+    ],
+    "interference": {
+      "all": 369,
+      "0": 145,
+      "1": 96,
+      "arrival": 57
+    },
+    "charges": {
+      "1": 9813,
+      "2": 121,
+      "3": 2
+    },
+    "no_interference_difference": 0.009394434789609697,
+    "no_interference_ratio": 2.0854675528481406,
+    "arrival_se": 0.0427245397332982,
+    "arrival_ci": [
+      0.010518409863344708,
+      0.17799860561787365
+    ],
+    "initial": {
+      "n": 170137,
+      "r": 84102
+    },
+    "revisit": {
+      "n": 8135,
+      "r": 4449
+    },
+    "short_re": [
+      0.5041464761086917,
+      0.8993460700089755,
+      1.163487980129513,
+      1.5441207294068329,
+      1.4008264462809918,
+      1.8459627329192547,
+      2.009559434746467,
+      2.4174682570219317,
+      0.26980210483911576,
+      0.5334524229898427,
+      0.6867609797297297,
+      0.9448524984948826,
+      0.9494149414941494,
+      1.2115384615384615,
+      1.3963757916959887,
+      1.6316357746985783,
+      0.10373335289248405,
+      0.23391551584077985,
+      0.3261880687563195,
+      0.4619619123189843,
+      0.36112591960763407,
+      0.5123943120676403,
+      0.5583043981481481,
+      0.7862971299943725
+    ]
+  },
+  "output_sha256": {
+    "arrivals.tex": "f484cd93e2509719a62e67b2207e02f6d97dcbff486f9eae87acd5b8f68bc1fc",
+    "baltimore.tex": "351a0fe68035a6a9aba77349e6546abbb164d6ca4f1940a975faad4fa36199bd",
+    "catalog.tex": "c036111dedd75aa2212553edd3815cd4c3e2ca5ccfa972ae009a2374372b3b84",
+    "club-spread.tex": "a1cae151e3330e583fa141032db30b3b3fd3fdc6f2d6ae2900a240ca4ab6eb52",
+    "contact-plot.tex": "0d2d045c65e47446d54bf41f8096ac67c85e1c0d675611cde3c7822d9af4861c",
+    "contact.tex": "951c4cc84a721da8e5fafc471e8320d46c3c609caf02b991653ec8238624c739",
+    "decomposition.tex": "1006892c345a31ae79ac8dd92819958b88c30c0a5ab4f9db62b8040ff724fac0",
+    "dependence-plot.tex": "a368edd9a61229b3b293e7c5da853820047f30c898200e6bf7466b993a94faa4",
+    "dependence.tex": "072fea9cc321bba1f56b9a3d5ef22825b9fd81083c7ec09933db6342b7110219",
+    "error-charges.tex": "4ee647e87c9cf68e5e509484ecb01b9d880f59f8663ad05a45b99c5c9500a193",
+    "macros.tex": "3285e21cf35c66b42bb42fc84d84c287fbb18524f46d2ab59318e57f3c1381c8",
+    "markov-gap.tex": "b878cc826a0cc4333c8ab8ebc380c05a1d365ddf87cdf2bacfd81cb4aa18d3b9",
+    "navigation.tex": "426cdf3e5c9fefa194cef9775218648248b347c1848e0b81d555fe1bf43b8440",
+    "rank-leaders.tex": "f7119a011e08aad936905acd2a0a160ed82667490b4ebb0d8c500f27cb7fe10e",
+    "re-heatmap.tex": "48a5695cd2bd842bd248b79c7eadc84839b5a873710db7a3889a9e1c531c889b",
+    "re-reference.tex": "af3dd191216834e53bc3b9fe5ca7dec836cc28adbc44dc6db79cb8fd3522acbc",
+    "re-values.tex": "5a63285cfae1593ca2017145c5b9698b5feadc68d795430d8e9792735547e8a2",
+    "re.tex": "c291ba3e0f6d181da8e66730ac963b432054fbb15fd9d6d66b5ff944914550fa",
+    "statistics.tex": "7aaf33302f52bdb86653c3e37f52f4a00f58b4123f737444983e5ef4afbaf7fe",
+    "trace.tex": "2b8182d2105796ccec6db14a7356a1b185cda46cc40ba30b7005dfaea6b3d0af",
+    "type-counts.tex": "53c2a92840ea93e78d524b353afcf2f6e5d8f26005d1bdbb72bd432bb0cef13e"
+  }
+}
