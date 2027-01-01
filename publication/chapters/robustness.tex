@@ -3,7 +3,7 @@
 \label{sec:composition}
 
 The all-event denominator includes runner-only events. Ruane's
-situational comparisons \cite{Ruane2005} suggest examining a
+situational comparisons \cite{Ru05} suggest examining a
 more restricted population. We call a completed batter event
 with Chadwick primary code 2 or 18--23 a \emph{contact event}.
 This includes generic outs, primary errors, fielder's choices and
@@ -57,7 +57,7 @@ pooling outs. The law of total probability gives
 \]
 A term with zero exposure contributes zero to this sum, without
 defining its conditional risk. On common support, simple algebra
-gives the symmetric rate decomposition of Kitagawa \cite{Kitagawa1955}
+gives the symmetric rate decomposition of Kitagawa \cite{Ki55}
 \begin{align*}
  \alpha_{Bt}p_{Bt}-\alpha_{At}p_{At}
  &= (\alpha_{Bt}-\alpha_{At})\frac{p_{At}+p_{Bt}}{2}\\
@@ -78,7 +78,7 @@ empty bases and a lone runner on first, pooling outs.}
 \end{table}
 
 Ordinary foul balls are recorded as pitches, not separate analytical
-events. Foul errors (FLE) are separate events \cite{Retrosheet}.
+events. Foul errors (FLE) are separate events \cite{RS}.
 All \EmptyNonbatterN\ empty-base non-batter events were foul errors,
 so their observed error risk is 100\% (Table~\ref{tab:types}).
 The unrestricted symmetric decomposition therefore produces large,
@@ -149,7 +149,7 @@ regression model is reported here.
 The game-cluster covariance in the primary analysis permits
 dependence within games but not between games. Clustered-inference
 methods and their limitations are discussed in
-\cite{CameronMiller2015,MacKinnonNielsenWebb2023}. We investigate
+\cite{CM15,MNW23}. We investigate
 the central empty/first risk difference using alternative
 covariance specifications.
 
@@ -165,7 +165,7 @@ games share either franchise. Let \(U_c\) be the sum of game
 influences for games involving franchise \(c\), and \(U_{cd}\)
 the sum for the unordered franchise pair \(\{c,d\}\).
 The dyadic analogue of a multiway cluster covariance estimate uses
-inclusion--exclusion (see \cite{CameronMiller2015}):
+inclusion--exclusion (see \cite{CM15}):
 \[
  \widehat V_{\mathrm{shared}}
  =\sum_c U_c^2-\sum_{\{c,d\}} U_{cd}^2.
@@ -208,6 +208,6 @@ between games. The factor for this scalar contrast cannot be assumed to
 apply to other estimands or to the joint Wald covariance matrix. The
 high-dimensional interaction test was not repeated under the shared-franchise
 covariance.
-The original Holm adjustment \cite{Holm1979} applies only to
+The Holm adjustment \cite{Ho79} applies only to
 the three primary tests, not to these descriptive comparisons.
 \FloatBarrier

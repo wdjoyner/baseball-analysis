@@ -11,19 +11,18 @@ The mathematical idea is to assign a value to each state,
 then evaluate changes in that value.
 
 Run expectancy and the RE24 framework are established
-sabermetric tools \cite{Lindsey1963,FanGraphsRE24}. Absorbing Markov models
-of baseball have a long history \cite{BukietHaroldPalacios1997}.
+sabermetric tools \cite{Li63,FG-RE24}. Absorbing Markov models
+of baseball have a long history \cite{BHP97}.
 We use the validated event data to build two distinct estimates
 of future runs and investigate their relationship.
 
 \section{Legal and observed state graphs}
 
-The first edition defined the \emph{baseball states graph}
-on the 24 base-out states using legal at-bats as transitions
-and resetting at the third out. It reported 182 edges
-\cite{Joyner2024}. We could not reproduce that count.
-The exact feasible graph depends on the rules, event unit
-and reset convention.
+A baseball states graph records the feasible transitions between
+base-out states. Its vertices and edges depend on the specified
+rules, event unit and reset convention. A completed half-inning
+may be represented by a terminal state or by a reset to the next
+initial state, depending on the purpose of the model.
 
 A useful combinatorial relaxation treats a completed plate
 appearance as an assignment of destinations to the batter
@@ -42,8 +41,7 @@ These are combinatorially permitted assignments, not a
 certification that each assignment can occur under every
 baseball rule. In particular, the enumeration does not
 enforce all force-play, scoring or runner-order constraints.
-Nor does it identify third-out transitions with resets, as
-the historical graph did.
+The enumeration distinguishes third-out transitions from resets.
 
 \begin{table}[htbp]
 \centering\small
@@ -68,16 +66,15 @@ terminal batter-event pairs belong to the relaxed enumeration.
 The same inclusion holds for all analytical events in these
 seasons. The count is reproducible with
 \path{publication/audit_state_graph.py} and the validated
-event archive. Table~\ref{tab:graph-support} should not be
-compared directly to the historical 182-edge count without
-fixing the original conventions.
+event archive. Table~\ref{tab:graph-support} compares the support
+of the relaxed model with the observed support.
 
-\subsection{The historical 35\% Rule}
+\subsection{The 35\% Rule}
 
-The historical rule concerned the frequency of empty-base
-plays resulting in an out. In the first edition's Baltimore
-2023 table (Figure 2.13), three listed joint frequencies
-sum to \(15.7+12.8+9.70=38.2\%\), using the rounded values.
+The 35\% Rule is the approximate empirical claim that about 35\%
+of all plays start with empty bases and produce an out, leaving
+the bases empty or ending the half-inning. We make the observation
+precise using joint transition frequencies.
 
 Let \(N\) count all analytical events. Let \(A_o\) count
 events starting with empty bases and \(o\) outs and ending
@@ -87,8 +84,7 @@ successor if \(o=2\). Define
  f_o=A_o/N,\qquad f=\sum_{o=0}^2 f_o .
 \]
 This is a joint frequency. It differs from the conditional
-frequency given empty bases. The historical rule is
-re-estimated below using the current all-event population.
+frequency given empty bases. We calculate the frequency using the all-event population.
 
 \begin{table}[htbp]
 \centering\small
@@ -115,10 +111,8 @@ joint frequency is \(37.49\%\). Given an empty-base event,
 the corresponding conditional frequency is
 \(284490/414138\), or \(68.69\%\). It refers to the specified
 transitions, not a probability defined over randomly chosen
-batters. The historical 35 percent figure is a
-rough approximation, about 2.5 percentage points below the
-pooled estimate. The updated Baltimore frequency is based
-on the revised event extraction, not the original data vintage.
+batters. The 35 percent figure is a rough approximation, about 2.5
+percentage points below the pooled estimate.
 
 \section{A directed graph of the half-inning}
 

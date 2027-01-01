@@ -1,12 +1,22 @@
-\documentclass[11pt,oneside,openany]{book}
+\documentclass[12pt,oneside,openany]{book}
 \usepackage[letterpaper,margin=1in]{geometry}
 \usepackage[T1]{fontenc}
-\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,graphicx,microtype}
+\usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,microtype}
+\IfFileExists{newtxtext.sty}{%
+  \IfFileExists{newtxmath.sty}{\usepackage{newtxtext,newtxmath}}{\usepackage{mathptmx}}%
+}{\usepackage{mathptmx}}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\numberwithin{equation}{section}
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{1.5em}{3.2em}}
+\renewcommand*\l@subsection{\@dottedtocline{2}{4.7em}{4em}}
+\makeatother
 \usepackage{tikz,pgfplots,placeins}
 \usetikzlibrary{shapes.geometric,positioning,arrows.meta}
 % PGFPlots 1.16 supports the features used by these figures.
 \pgfplotsset{compat=1.16}
-\newtheorem{proposition}{Proposition}[chapter]
+\newtheorem{proposition}{Proposition}[section]
 \theoremstyle{definition}
 \newtheorem{definition}[proposition]{Definition}
 \usepackage[hidelinks]{hyperref}
@@ -16,13 +26,26 @@
 \title{\Huge The Mathematics of Baseball Errors\\[8pt]
 \Large Statistical Analysis, Run Expectancy and State Transition Graphs\\[12pt]
 \large Second edition: MLB regular seasons \StudyYears}
-\author{David Joyner}
-\date{Version 2.0.0}
+\author{David Joyner\\\small\texttt{wdjoyner@gmail.com}}
+\date{Version 2.0.0 --- editorial draft 4}
 \begin{document}
 \frontmatter
 \hypersetup{pageanchor=false}
 \maketitle
 \hypersetup{pageanchor=true}
+\chapter*{Abstract}
+This book was prepared with AI assistance, as described in the
+Acknowledgments. We study official fielding errors in \StudyGames\
+Major League Baseball regular-season games from \StudyYears.
+Error probability varies substantially across base-out states.
+We compare event populations, examine dependence between games,
+and distinguish immediate scoring from run-expectancy values.
+An exact flow identity relates the initial expectancy of a fitted
+absorbing Markov chain to the observed mean runs per completed
+half-inning without requiring the observed process to be Markovian.
+We examine differences between fitted and observed state expectancies
+and provide reproducible data tables and code.
+
 \chapter*{Preface to the second edition}
 This edition grows out of \emph{Error analysis for MLB teams, 2023},
 version November 21, 2024. The original book supplied a detailed
@@ -37,19 +60,11 @@ necessary notation, and develops the statistical and graph-theoretic
 arguments. Readers interested principally in team comparisons may
 turn directly to Chapter~\ref{ch:teams}; readers interested in the
 mathematics may concentrate on Chapters~\ref{ch:error-statistics}
-and~\ref{ch:markov}. The appendices collect notation, event examples,
-and the reconciliation with the first edition.
-
-\paragraph{Acknowledgments and attribution.}
-The information used here was obtained free of charge from and is
-copyrighted by Retrosheet. Interested parties may contact Retrosheet at 20 Sunset Rd.,
-Newark, DE 19711. See \url{https://www.retrosheet.org}. We thank the Retrosheet and
-Chadwick contributors. This edition was prepared with AI assistance. ChatGPT (OpenAI)
-assisted with programming, mathematical exposition and drafting
-under the author's direction. Neon and Claude (Fable) provided
-referee reports. AI review is not an independent certification
-of the results. The revision log in the repository documents these
-contributions. 
+and~\ref{ch:markov}. The introduction collects notation and related literature, and the
+appendices provide event examples and a glossary. The first edition
+\cite{Jo24} remains unchanged in the repository. Historical
+reconciliation and the unreproduced 182-edge count are documented
+in the separate revision and audit reports.
 
 \tableofcontents
 \mainmatter
@@ -60,38 +75,17 @@ contributions.
 \appendix
 \input{chapters/appendices.tex}
 \backmatter
-\begin{thebibliography}{99}
-\input{../notes/m4a-bibliography.tex}
-\bibitem{KemenySnell1976}
-J. G. Kemeny and J. L. Snell, \emph{Finite Markov Chains},
-Springer, 1976, Chapter 6 (especially Theorem 6.3.2).
-\bibitem{SABRSDI}
-Society for American Baseball Research, SABR Defensive Index.
-\url{https://sabr.org/sdi}.
-\bibitem{SABRSDI2013}
-Society for American Baseball Research, 2013 SABR Defensive Index
-calculations revealed.
-\url{https://sabr.org/latest/2013-sabr-defensive-index-calculations-revealed/}.
-\bibitem{SABRSDIResults2013}
-Society for American Baseball Research, SABR Defensive Index:
-2013 results.
-\url{https://sabr.org/latest/sabr-defensive-index-2013-results}.
-\bibitem{BRFielding}
-Baseball-Reference, Position player WAR calculations and details.
-\url{https://www.baseball-reference.com/about/war_explained_position.shtml}.
-\bibitem{Lindsey1963} G. R. Lindsey, An investigation of strategies
-in baseball, \emph{Operations Research} \textbf{11}(4) (1963), 477--501.
-\url{https://doi.org/10.1287/opre.11.4.477}.
-\bibitem{Kitagawa1955} E. M. Kitagawa, Components of a difference
-between two rates, \emph{Journal of the American Statistical
-Association} \textbf{50}(272) (1955), 1168--1194.
-\url{https://doi.org/10.1080/01621459.1955.10501299}.
-\bibitem{Joyner2024} D. Joyner, \emph{Error analysis for MLB teams,
-2023}, version 2024-11-21.
-\url{https://github.com/wdjoyner/baseball-analysis}.
-\bibitem{Retrosheet} Retrosheet, Event file documentation.
-\url{https://www.retrosheet.org/eventfile.htm}.
-\bibitem{Chadwick} Chadwick, Baseball data tools and event-field
-documentation. \url{https://chadwick.readthedocs.io/}.
-\end{thebibliography}
+\chapter*{Acknowledgments}
+\addcontentsline{toc}{chapter}{Acknowledgments}
+The information used here was obtained free of charge from and is
+copyrighted by Retrosheet. Interested parties may contact Retrosheet at 20 Sunset Rd.,
+Newark, DE 19711. See \url{https://www.retrosheet.org}. We thank the Retrosheet and
+Chadwick contributors. This edition was prepared with AI assistance. ChatGPT (OpenAI)
+assisted with programming, mathematical exposition and drafting
+under the author's direction. Neon and Claude (Fable) provided
+referee reports. AI review is not an independent certification
+of the results. The revision log in the repository documents these
+contributions. 
+
+\input{chapters/bibliography.tex}
 \end{document}

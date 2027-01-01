@@ -1,0 +1,95 @@
+\documentclass[12pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\IfFileExists{newtxtext.sty}{\IfFileExists{newtxmath.sty}{\usepackage{newtxtext,newtxmath}}{\usepackage{mathptmx}}}{\usepackage{mathptmx}}
+\usepackage{microtype,booktabs}
+\usepackage[hidelinks]{hyperref}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\title{The Mathematics of Baseball Errors\\
+{\large\normalfont Editorial revision log, Draft 4}}
+\author{David Joyner\\\small\texttt{wdjoyner@gmail.com}}
+\date{December 31, 2026}
+\begin{document}
+\maketitle
+\section{Scope}
+This editorial revision follows the author's instructions and the
+\emph{Style guide for mathematical papers}, Draft 5, at
+\url{https://github.com/wdjoyner/trace-formulas/blob/main/joyner-math-paper-style-guide.md}.
+The baseline is the merged M5a revision (PR 16). Mathematical definitions,
+theorems, assumptions, data and numerical results are retained. The
+main book is intended to stand on its own, not to read like a comparison
+of successive editions.
+
+\section{Changes}
+\begin{itemize}
+\item Introduce an AI-disclosed abstract and move acknowledgments to
+the back matter before the references. The preface identifies the
+November 21, 2024 first edition. References to revision history in
+the running text are replaced by mathematical explanations.
+\item Put notation, literature review and principal findings in
+numbered subsections of the introduction. Expand the comparison
+with Ruane, Lindsey, Bukiet--Harold--Palacios, defensive metrics
+and established statistical methods.
+\item Add a concluding chapter summarizing statistical and
+graph-theoretic results, their relation to the literature, and open
+questions. Do not assert novelty of standard Markov, RE24,
+cluster-robust or decomposition methods.
+\item Expand the supplied notation and glossary entries into a
+description-list reference. Distinguish overlapping symbols
+\(d,E,H,w,P\), and estimated quantities from population parameters.
+Use cross-references rather than hard-coded section numbers.
+\item Preserve the complete reconciliation material separately
+in \path{notes/historical-reconciliation.tex}. The unreproduced
+182-edge count and the historical 35 percent comparison remain
+in the M5a report. No numerical result is silently discarded.
+\item Use 12-point Times-style text and math, section-based theorem
+and equation numbering, numbered subsections, indented contents
+entries, and short author-year reference labels. Use newtx when
+available and mathptmx otherwise. Institutional web references
+without publication years have short descriptive labels.
+\item Keep the book class, approved title and version number.
+The 11-point team reference supplement and standalone M3
+documents retain their existing layouts to preserve one-page
+tables and their established reference functions. No license is
+changed: the release rights decision remains with the author.
+\item Keep the statistical generator and checked-in generated
+statistics fragment synchronized, including its manifest hash.
+\end{itemize}
+\section{Concordance}
+Chapter numbering 1--7 is unchanged. The introductory section
+structure is revised; the former summary section is now Chapter 8.
+The event examples move from Appendix B to A. The former
+Appendix A notation and glossary is split into introduction notation
+and the expanded Appendix B glossary. Former Appendix C is the
+standalone reconciliation document. Labels for retained results are
+unchanged, but theorem and equation numbers are now section-based.
+
+\section{Established and additional results}
+The historical work introduced the state encodings, the
+Conservation of Runners Law, infinity plays, the exposure
+hypothesis and the 35 percent observation. M0--M5a added the
+validated four-season computations, conditional-risk inference,
+decomposition and dependence checks, fitted absorbing-model
+analysis, flow identity, observed Bellman residual and arrival
+comparisons, as documented in the individual milestone reports.
+The lumpability criterion is classical; the graph enumeration is
+a stated relaxation rather than a verified enumeration of all legal
+plays. This revision adds no mathematical or empirical result.
+
+\section{Verification and attribution}
+ChatGPT (OpenAI) prepared the editorial revision under the author's
+direction. The earlier Neon and Claude (Fable) referee reports and
+the author's supplied glossary recommendations informed this pass.
+AI review is not independent certification. The targeted literature
+review's verification scope remains recorded in
+\path{notes/m4a-literature-review.md}. Kemeny and Snell's theorem
+number is corroborated by secondary citations but the original
+book was not directly inspected in the M5a review. The detailed
+developer attributions for some defensive metrics remain historical
+descriptions, not independently audited proprietary methods.
+The publication workflows verify the generated snapshot and
+compile the publication sources. Final workflow results are
+recorded in GitHub Actions.
+\end{document}

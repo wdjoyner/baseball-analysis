@@ -3,10 +3,8 @@
 
 \section{How to read the team statistics}
 
-The original book devoted a chapter to every club's designated
-home games. Those tables remain valuable, but the two populations
-described in Chapter~\ref{ch:defense} must not be conflated.
-The new supplement presents the actual defending clubs first,
+The two populations described in Chapter~\ref{ch:defense} serve
+different purposes and must not be conflated. The supplement presents the actual defending clubs first,
 followed by the individual designated-home-game tables.
 A reader can use the former to compare teams and the latter
 to compare the two sides of games at a named home designation.
@@ -98,16 +96,11 @@ be computed from a zero denominator.
 
 Season team codes are taken from Retrosheet, including the
 OAK-to-ATH change in 2025; the robustness analysis treats them as
-one franchise when appropriate. The 2023 volume is preserved,
-but differences from its published values should be interpreted
-in light of Appendix~\ref{app:reconciliation}.
+one franchise when appropriate. 
 
 The individual play-by-play records are supplied as searchable
-CSV data, not thousands of generated natural-language paragraphs.
-For a particular event, the game and event IDs give a reproducible
-way to find the play. This preserves the reference purpose of the
-first edition without making the main mathematical argument
-difficult to locate.
+CSV data. For a particular event, the game and event IDs give a
+reproducible way to find the play.
 
 \chapter{Computational methods and reproducibility}
 \label{ch:methods}
@@ -115,11 +108,10 @@ difficult to locate.
 \section{The data pipeline}
 
 The computational study uses regular-season Retrosheet event
-files and game logs \cite{Retrosheet}, the Chadwick event and
-game tools \cite{Chadwick}, and standard-library Python.
-The independent Python state engine is a conversion of the
-earlier SageMath implementation. SageMath is no longer required
-for this workflow, but Chadwick remains an external dependency.
+files and game logs \cite{RS}, the Chadwick event and
+game tools \cite{CW}, and standard-library Python.
+The independent state engine runs in standard-library Python.
+Chadwick remains an external dependency.
 
 \begin{figure}[htbp]
 \centering
@@ -208,6 +200,7 @@ These are the directories produced by the workflows. From the
 repository root:
 {\small
 \begin{verbatim}
+mv publication/generated publication/generated.saved
 python3 publication/generate_book.py m2c m4b publication/generated
 cd publication
 pdflatex -interaction=nonstopmode -halt-on-error book.tex
@@ -219,16 +212,14 @@ pdflatex -interaction=nonstopmode -halt-on-error book-team-supplement.tex
 The book generator verifies the two input season databases match,
 checks manifests and data hashes, and independently checks
 the completed-half-inning counts and arrival examples.
-It calls the original chapter generator for the original statistical
-tables. New tables and prose macros are generated from full
-precision numbers before rounding for display. TikZ and
-PGFPlots produce vector figures. The original historical
-PDF is never overwritten.
+It calls the statistical chapter generator for the common tables.
+Tables and prose macros are generated from full-precision numbers
+before rounding for display. TikZ and PGFPlots produce vector figures.
 
 Workflow artifacts can expire; the code and input provenance
-allow the data to be rebuilt. The present edition explicitly
+allow the data to be rebuilt. The study explicitly
 selects 2023--2026; the underlying season tools accept other
-modern seasons. Updating the edition also requires reviewing
+modern seasons. Extending the study also requires reviewing
 the prose, conclusions and validation scope for the new years.
 
 \section{What validation cannot establish}
@@ -241,20 +232,72 @@ is in-sample and the run-expectancy population excludes incomplete
 and extra-inning halves. Independent referee feedback has informed the exposition and
 checks; the limitations of the data and inference remain.
 
-\section{Summary and open questions}
-The four-season analysis supports the original exposure hypothesis
-and a substantial association between base-out states and error
-risk. The association persists when we restrict to batter or contact
-events. Its interpretation depends on the event denominator and
-scoring conventions. Direct standardization and dependence
-diagnostics describe its robustness, not causal mechanisms.
+\chapter{Summary of results and open questions}
+\label{ch:summary}
 
-Run expectancy adds a different dimension: error-labeled transitions
-can increase future scoring opportunities without an immediate run.
-The flow identity is exact for the fitted chain even when actual
-game histories need not be Markovian. A promising next step is to
-compare richer state representations on held-out games. Better
-calibration of the season-interaction test, more complete dependence
-models, and opportunity-adjusted fielding comparisons also remain
-open. These are research questions, not claims already established
-by the present manuscript.
+\section{Statistical findings}
+The central distinction is between exposure and conditional risk.
+Empty bases occur \ExposureRatio\ times as often as lone-first
+states, yet the latter have \FirstRiskRatio\ times the observed
+error probability. The positive difference persists in contact
+events at all three out counts. The composition analysis shows
+why the event definition matters: an empty-base non-batter category
+consists entirely of recorded foul errors. Within the restricted
+batter and contact populations, broad type shares account for little
+of the risk contrast. The dependence sensitivity checks support the
+direction of the association, not a causal interpretation.
+
+The state-standardized probability of scoring is \ErrorScore\
+on error plays and \NonerrorScore\ on non-error plays. This
+comparison measures scoring on the current play. It differs from
+the number of runs and from the official unearned-run count.
+The adjusted tests do not establish a difference in standardized
+season risks or additive state contrasts, but failure to reject
+does not establish equivalence.
+
+Ruane \cite{Ru05} establishes a historical antecedent for
+situational error patterns. Our findings concern a different
+outcome and denominator, with recent complete seasons, clustered
+uncertainty, direct standardization and event-type sensitivity.
+They are not a like-for-like historical trend estimate.
+
+\section{Graph-theoretic and mathematical findings}
+The relaxed destination graph has 274 nonterminal pairs and
+19 terminal pairs, whereas the observed all-event graph has 268
+and 17. These counts describe support and are not a proof of
+the exact feasible graph under baseball rules.
+
+For completed half-innings starting at \(s_0\), the fitted
+absorbing Markov chain satisfies the exact flow identity
+\[
+ M(s_0)=\frac{\sum_s a_s}{H}.
+\]
+The proof uses conservation of visits and rewards, not a Markov
+assumption on the observed paths. The fitted initial value is
+\MarkovInitial\ runs, while the observed average over all visits
+to \(s_0\) is \REInitial. Proposition~\ref{prop:flow} and the
+Bellman residual identity explain why these quantities can differ.
+For example, the \RevisitN\ revisits to \(s_0\) have mean
+future runs \RevisitMean, compared with \InitialMean\ for
+opening visits. The pooled difference in subsequent runs after
+error and non-error arrivals at first base with no outs is
+\ArrivalGap\ runs, with pointwise game-cluster interval \ArrivalCI.
+It is exploratory and not a causal or calibrated Markov-property test.
+
+Lindsey \cite{Li63} and Bukiet, Harold, and Palacios
+\cite{BHP97} supply the established state and
+Markov frameworks. The emphasis here is the exact relationship
+between the fitted model and observed paths, and an empirical
+diagnostic of the information discarded by the 24-state encoding.
+The flow algebra is elementary, and we make no claim that it
+is a new general theorem in Markov chain theory.
+
+\section{Open questions}
+A richer state might incorporate the count, lineup position, or
+player identity. For example, a state with a 3--0 count and the
+same base-out configuration as a state with a 0--2 count need not
+have the same next-state law. Can a richer representation improve
+held-out prediction enough to justify the additional parameters?
+Other questions concern exact legal transition support, season
+interaction calibration, shared-team dependence, and adjustment for
+fielding opportunity difficulty. These remain open research directions.
